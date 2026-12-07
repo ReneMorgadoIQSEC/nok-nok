@@ -1,4 +1,15 @@
-import { Component, computed, Input, Output, EventEmitter, signal, OnInit, OnDestroy } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  EventEmitter,
+  Input,
+  OnDestroy,
+  OnInit,
+  Output,
+  computed,
+  signal,
+  viewChildren,
+} from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 
 @Component({
@@ -53,6 +64,9 @@ export class Code implements OnInit, OnDestroy {
     this.stopCountdown();
   }
 
+  readonly digitNames = ['digit1', 'digit2', 'digit3', 'digit4', 'digit5', 'digit6'] as const;
+  private readonly digitInputs = viewChildren<ElementRef<HTMLInputElement>>('digit');
+
   codeForm = new FormGroup({
     digit1: new FormControl('', [Validators.required, Validators.minLength(1), Validators.maxLength(1)]),
     digit2: new FormControl('', [Validators.required, Validators.minLength(1), Validators.maxLength(1)]),
@@ -61,6 +75,74 @@ export class Code implements OnInit, OnDestroy {
     digit5: new FormControl('', [Validators.required, Validators.minLength(1), Validators.maxLength(1)]),
     digit6: new FormControl('', [Validators.required, Validators.minLength(1), Validators.maxLength(1)]),
   });
+
+  onDigitInput(event: Event, index: number): void {
+    const input = event.target as HTMLInputElement;
+    const digit = input.value.replace(/\D/g, '').slice(-1);
+    this.codeForm.controls[this.digitNames[index]].setValue(digit);
+    input.value = digit;
+    if (digit) {
+      this.focusDigit(index + 1);
+    }
+  }
+
+  onDigitKeydown(event: KeyboardEvent, index: number): void {
+    if (event.key === 'Backspace') {
+      if (this.codeForm.controls[this.digitNames[index]].value) {
+        return;
+      }
+      event.preventDefault();
+      const previous = index - 1;
+      if (previous < 0) {
+        return;
+      }
+      this.codeForm.controls[this.digitNames[previous]].setValue('');
+      this.focusDigit(previous);
+      return;
+    }
+
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      this.focusDigit(index - 1);
+      return;
+    }
+
+    if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      this.focusDigit(index + 1);
+      return;
+    }
+
+    if (event.metaKey || event.ctrlKey || event.altKey || event.key.length !== 1) {
+      return;
+    }
+
+    if (!/\d/.test(event.key)) {
+      event.preventDefault();
+    }
+  }
+
+  onDigitPaste(event: ClipboardEvent): void {
+    event.preventDefault();
+    const digits = (event.clipboardData?.getData('text') ?? '').replace(/\D/g, '').slice(0, this.digitNames.length);
+    if (!digits) {
+      return;
+    }
+
+    this.digitNames.forEach((name, index) => {
+      this.codeForm.controls[name].setValue(digits[index] ?? '');
+    });
+    this.focusDigit(Math.min(digits.length, this.digitNames.length) - 1);
+  }
+
+  private focusDigit(index: number): void {
+    const input = this.digitInputs()[index]?.nativeElement;
+    if (!input) {
+      return;
+    }
+    input.focus();
+    input.select();
+  }
 
   resendCode() {
     this.resetCountdown();
