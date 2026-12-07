@@ -9,5 +9,8 @@ export declare class UtilitiesController {
         email?: unknown;
         code?: unknown;
     }): Promise<import("./utilities.types").UtilitiesResult>;
+    getPhoneQRCode(body: {
+        identityId?: unknown;
+    }): Promise<import("./utilities.types").UtilitiesResult>;
     private requireText;
 }

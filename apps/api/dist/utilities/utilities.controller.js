@@ -26,6 +26,9 @@ let UtilitiesController = class UtilitiesController {
     verifyCodeEmail(body) {
         return this.utilitiesService.verifyCodeEmail(this.requireText(body?.email, 'El correo es obligatorio'), this.requireText(body?.code, 'El código es obligatorio'));
     }
+    getPhoneQRCode(body) {
+        return this.utilitiesService.getPhoneQRCode(this.requireText(body?.identityId, 'El ID de identidad es obligatorio'));
+    }
     requireText(value, message) {
         if (typeof value !== 'string' || !value.trim()) {
             throw new common_1.BadRequestException(message);
@@ -48,6 +51,13 @@ __decorate([
     __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", void 0)
 ], UtilitiesController.prototype, "verifyCodeEmail", null);
+__decorate([
+    (0, common_1.Post)('get-phone-qr-code'),
+    __param(0, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], UtilitiesController.prototype, "getPhoneQRCode", null);
 exports.UtilitiesController = UtilitiesController = __decorate([
     (0, common_1.Controller)('utilities'),
     __metadata("design:paramtypes", [utilities_service_1.UtilitiesService])

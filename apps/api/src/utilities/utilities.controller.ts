@@ -18,6 +18,11 @@ export class UtilitiesController {
     );
   }
 
+  @Post('get-phone-qr-code')
+  getPhoneQRCode(@Body() body: { identityId?: unknown }) {
+    return this.utilitiesService.getPhoneQRCode(this.requireText(body?.identityId, 'El ID de identidad es obligatorio'));
+  }
+
   private requireText(value: unknown, message: string) {
     if (typeof value !== 'string' || !value.trim()) {
       throw new BadRequestException(message);

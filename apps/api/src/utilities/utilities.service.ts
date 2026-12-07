@@ -13,6 +13,10 @@ export class UtilitiesService {
     return this.post('/Utilities/VerifyCodeEmail', { email, code });
   }
 
+  getPhoneQRCode(identityId: string) {
+    return this.post('/DeviceLink/LinkQr', { identityId });
+  }
+
   private post(path: string, body: Record<string, string>): Promise<UtilitiesResult> {
     const baseUrl = process.env.UTILITIES_API_URL?.trim().replace(/\/$/, '');
     if (!baseUrl) {
@@ -99,7 +103,7 @@ export class UtilitiesService {
       return false;
     }
 
-    const data = (payload as UtilitiesResult).data;
-    return !!data && typeof data.estado === 'number';
+    const data = (payload as { data?: unknown }).data;
+    return !!data && typeof data === 'object' && !Array.isArray(data);
   }
 }

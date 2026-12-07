@@ -17,6 +17,9 @@ let UtilitiesService = class UtilitiesService {
     verifyCodeEmail(email, code) {
         return this.post('/Utilities/VerifyCodeEmail', { email, code });
     }
+    getPhoneQRCode(identityId) {
+        return this.post('/DeviceLink/LinkQr', { identityId });
+    }
     post(path, body) {
         const baseUrl = process.env.UTILITIES_API_URL?.trim().replace(/\/$/, '');
         if (!baseUrl) {
@@ -93,7 +96,7 @@ let UtilitiesService = class UtilitiesService {
             return false;
         }
         const data = payload.data;
-        return !!data && typeof data.estado === 'number';
+        return !!data && typeof data === 'object' && !Array.isArray(data);
     }
 };
 exports.UtilitiesService = UtilitiesService;

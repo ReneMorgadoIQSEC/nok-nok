@@ -94,6 +94,19 @@ export class AuthService {
     return true;
   }
 
+  saveLinkedSession(deviceId: string): void {
+    const state = this.stateService.state();
+    writeSession({
+      token: deviceId,
+      identityId: state.identityId,
+      email: state.email,
+    });
+    this.email = state.email;
+    this.stateService.setIdentity(state.identityId, deviceId);
+    this.stateService.setAuthenticated(true);
+    this.stateService.clearPassword();
+  }
+
   logout() {
     clearSession();
     this.stateService.resetState();

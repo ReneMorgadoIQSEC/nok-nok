@@ -1,0 +1,37 @@
+@if (show) {
+  <dialog class="mobile">
+    <div class="mobile__content">
+      <h2 class="mobile__title">{{ linkedDevice ? 'Celular enlazado' : 'Autenticación en curso...' }}</h2>
+      @if (linkedDevice) {
+        <p class="mobile__description">Tu celular leyó el código QR.</p>
+        @if (deviceLabel(linkedDevice)) {
+          <p class="mobile__description">{{ deviceLabel(linkedDevice) }}</p>
+        }
+        @if (linkedDevice.os) {
+          <p class="mobile__description">{{ linkedDevice.os }}</p>
+        }
+      } @else if (showQRCode()) {
+        <p class="mobile__description">Usa la cámara de tu celular para escanear el código QR y confirmar tu identidad.</p>
+        <img [src]="qrCodeBase64" alt="Código QR" class="mobile__qr-code">
+      } @else {
+        <p class="mobile__description">
+          Se ha enviado una notificación push a tu dispositivo.
+        </p>
+        <p class="mobile__description">
+          Si no recibiste la notificación push, puedes escanear un código QR para iniciar sesión.
+        </p>
+        <button class="button button-primary" (click)="onScanQRCode()">Escanear código QR</button>
+      }
+      @if (!linkedDevice) {
+        <hr class="mobile__divider" />
+        <p class="mobile__time">
+          Este contenido caducará en <span class="mobile__time-value">{{ formattedCodeRemainingTime() }}</span>
+        </p>
+        @if (codeRemainingTime() <= 0) {
+          <button type="button" class="mobile__restart" (click)="restart()">Reiniciar</button>
+        }
+      }
+    </div>
+    <div class="mobile__backdrop"></div>
+  </dialog>
+}

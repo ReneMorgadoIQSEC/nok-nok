@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { environment } from '../../environments/environment';
-import { UtilitiesResult } from '../interfaces/utilities';
+import { UtilitiesPhoneQRCodeResult, UtilitiesResult } from '../interfaces/utilities';
 
 @Injectable({
   providedIn: 'root',
@@ -19,6 +19,12 @@ export class VerificationService {
     return this.http.post<UtilitiesResult>(`${environment.apiUrl}/utilities/verify-code-email`, {
       email,
       code,
+    });
+  }
+
+  getPhoneQRCode(identityId: string) {
+    return this.http.post<UtilitiesPhoneQRCodeResult>(`${environment.apiUrl}/utilities/get-phone-qr-code`, {
+      identityId,
     });
   }
 }
