@@ -6,12 +6,13 @@ export declare class AuthController {
     passkeyOptions(body: {
         identityId?: unknown;
         email?: unknown;
-    }): Promise<import("./auth.types").LoginResult>;
+        origin?: unknown;
+    }, origin?: string): Promise<import("./auth.types").LoginResult>;
     validatePasskey(body: {
         credential?: unknown;
         challenge?: unknown;
         identityId?: unknown;
-    }): Promise<import("./auth.types").LoginResult>;
+    }, origin?: string): Promise<import("./auth.types").LoginResult>;
     credentials(identityId?: unknown): Promise<import("./auth.types").LoginResult>;
     deleteCredential(body: {
         identityId?: unknown;

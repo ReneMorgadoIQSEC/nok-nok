@@ -19,12 +19,13 @@ export declare class RegistrationController {
         identityId?: unknown;
         email?: unknown;
         displayName?: unknown;
-    }): Promise<import("./registration.types").UpstreamResult<Record<string, unknown>>>;
+        origin?: unknown;
+    }, origin?: string): Promise<import("./registration.types").UpstreamResult<Record<string, unknown>>>;
     registerPasskey(body: {
         credential?: unknown;
         challenge?: unknown;
         identityId?: unknown;
-    }): Promise<import("./registration.types").UpstreamResult<Record<string, unknown>>>;
+    }, origin?: string): Promise<import("./registration.types").UpstreamResult<Record<string, unknown>>>;
     private requireText;
     private requireSecret;
     private requireCredential;

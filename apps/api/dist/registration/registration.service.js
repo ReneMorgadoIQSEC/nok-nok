@@ -17,13 +17,13 @@ let RegistrationService = class RegistrationService {
     registerUser(input) {
         return this.post('/UserRegistration/RegisterWeb', input);
     }
-    passkeyOptions(input) {
-        return this.post('/Challenge/OptionsPassKey', input);
+    passkeyOptions(input, origin) {
+        return this.post('/Challenge/OptionsPassKey', input, origin);
     }
-    registerPasskey(input) {
-        return this.post('/Authentication/RegisterPassKey', input);
+    registerPasskey(input, origin) {
+        return this.post('/Authentication/RegisterPassKey', input, origin);
     }
-    post(path, body) {
+    post(path, body, origin) {
         const baseUrl = process.env.UTILITIES_API_URL?.trim().replace(/\/$/, '');
         if (!baseUrl) {
             throw new common_1.ServiceUnavailableException('Falta la variable UTILITIES_API_URL');
@@ -43,6 +43,7 @@ let RegistrationService = class RegistrationService {
                     Accept: 'application/json',
                     'Content-Length': Buffer.byteLength(payload),
                     Connection: 'close',
+                    ...(origin ? { Origin: origin } : {}),
                 },
                 timeout: 30_000,
             }, (res) => {

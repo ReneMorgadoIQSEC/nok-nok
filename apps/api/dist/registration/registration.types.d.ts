@@ -28,6 +28,7 @@ export interface PasskeyOptionsInput {
     identityId: string;
     email: string;
     displayName: string;
+    origin: string;
 }
 export interface RegisterPasskeyInput {
     credential: {

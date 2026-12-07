@@ -14,6 +14,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.RegistrationController = void 0;
 const common_1 = require("@nestjs/common");
+const request_origin_1 = require("../request-origin");
 const registration_service_1 = require("./registration.service");
 let RegistrationController = class RegistrationController {
     registrationService;
@@ -37,19 +38,21 @@ let RegistrationController = class RegistrationController {
             deviceId: this.requireText(body?.deviceId, 'El dispositivo es obligatorio'),
         });
     }
-    passkeyOptions(body) {
+    passkeyOptions(body, origin) {
+        const requestPage = (0, request_origin_1.requestOrigin)(typeof body?.origin === 'string' ? body.origin : origin);
         return this.registrationService.passkeyOptions({
             identityId: this.requireText(body?.identityId, 'La identidad es obligatoria'),
             email: this.requireText(body?.email, 'El correo es obligatorio'),
             displayName: this.requireText(body?.displayName, 'El nombre es obligatorio'),
-        });
+            origin: this.requireText(requestPage, 'El origen es obligatorio'),
+        }, requestPage);
     }
-    registerPasskey(body) {
+    registerPasskey(body, origin) {
         return this.registrationService.registerPasskey({
             credential: this.requireCredential(body?.credential),
             challenge: this.requireText(body?.challenge, 'El challenge es obligatorio'),
             identityId: this.requireText(body?.identityId, 'La identidad es obligatoria'),
-        });
+        }, (0, request_origin_1.requestOrigin)(origin));
     }
     requireText(value, message) {
         if (typeof value !== 'string' || !value.trim()) {
@@ -101,15 +104,17 @@ __decorate([
 __decorate([
     (0, common_1.Post)('passkey/options'),
     __param(0, (0, common_1.Body)()),
+    __param(1, (0, common_1.Headers)('origin')),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object]),
+    __metadata("design:paramtypes", [Object, String]),
     __metadata("design:returntype", void 0)
 ], RegistrationController.prototype, "passkeyOptions", null);
 __decorate([
     (0, common_1.Post)('passkey'),
     __param(0, (0, common_1.Body)()),
+    __param(1, (0, common_1.Headers)('origin')),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object]),
+    __metadata("design:paramtypes", [Object, String]),
     __metadata("design:returntype", void 0)
 ], RegistrationController.prototype, "registerPasskey", null);
 exports.RegistrationController = RegistrationController = __decorate([

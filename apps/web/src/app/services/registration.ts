@@ -34,7 +34,12 @@ export class RegistrationService {
   passkeyOptions(input: { identityId: string; email: string; displayName: string }) {
     return this.http.post<UpstreamResult<Record<string, unknown>>>(
       `${environment.apiUrl}/registration/passkey/options`,
-      input,
+      {
+        identityId: input.identityId,
+        email: input.email,
+        displayName: input.displayName,
+        origin: window.location.origin,
+      },
     );
   }
 

@@ -1,4 +1,5 @@
-import { BadRequestException, Body, Controller, Post } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Headers, Post } from '@nestjs/common';
+import { requestOrigin } from '../request-origin';
 import { RegistrationService } from './registration.service';
 import { RegisterPasskeyInput } from './registration.types';
 
@@ -43,22 +44,34 @@ export class RegistrationController {
   @Post('passkey/options')
   passkeyOptions(
     @Body()
-    body: { identityId?: unknown; email?: unknown; displayName?: unknown },
+    body: { identityId?: unknown; email?: unknown; displayName?: unknown; origin?: unknown },
+    @Headers('origin') origin?: string,
   ) {
-    return this.registrationService.passkeyOptions({
-      identityId: this.requireText(body?.identityId, 'La identidad es obligatoria'),
-      email: this.requireText(body?.email, 'El correo es obligatorio'),
-      displayName: this.requireText(body?.displayName, 'El nombre es obligatorio'),
-    });
+    const requestPage = requestOrigin(typeof body?.origin === 'string' ? body.origin : origin);
+    return this.registrationService.passkeyOptions(
+      {
+        identityId: this.requireText(body?.identityId, 'La identidad es obligatoria'),
+        email: this.requireText(body?.email, 'El correo es obligatorio'),
+        displayName: this.requireText(body?.displayName, 'El nombre es obligatorio'),
+        origin: this.requireText(requestPage, 'El origen es obligatorio'),
+      },
+      requestPage,
+    );
   }
 
   @Post('passkey')
-  registerPasskey(@Body() body: { credential?: unknown; challenge?: unknown; identityId?: unknown }) {
-    return this.registrationService.registerPasskey({
-      credential: this.requireCredential(body?.credential),
-      challenge: this.requireText(body?.challenge, 'El challenge es obligatorio'),
-      identityId: this.requireText(body?.identityId, 'La identidad es obligatoria'),
-    });
+  registerPasskey(
+    @Body() body: { credential?: unknown; challenge?: unknown; identityId?: unknown },
+    @Headers('origin') origin?: string,
+  ) {
+    return this.registrationService.registerPasskey(
+      {
+        credential: this.requireCredential(body?.credential),
+        challenge: this.requireText(body?.challenge, 'El challenge es obligatorio'),
+        identityId: this.requireText(body?.identityId, 'La identidad es obligatoria'),
+      },
+      requestOrigin(origin),
+    );
   }
 
   private requireText(value: unknown, message: string) {

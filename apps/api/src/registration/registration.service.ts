@@ -19,15 +19,19 @@ export class RegistrationService {
     return this.post('/UserRegistration/RegisterWeb', input);
   }
 
-  passkeyOptions(input: PasskeyOptionsInput) {
-    return this.post('/Challenge/OptionsPassKey', input);
+  passkeyOptions(input: PasskeyOptionsInput, origin?: string) {
+    return this.post('/Challenge/OptionsPassKey', input, origin);
   }
 
-  registerPasskey(input: RegisterPasskeyInput) {
-    return this.post('/Authentication/RegisterPassKey', input);
+  registerPasskey(input: RegisterPasskeyInput, origin?: string) {
+    return this.post('/Authentication/RegisterPassKey', input, origin);
   }
 
-  private post(path: string, body: unknown): Promise<UpstreamResult<Record<string, unknown>>> {
+  private post(
+    path: string,
+    body: unknown,
+    origin?: string,
+  ): Promise<UpstreamResult<Record<string, unknown>>> {
     const baseUrl = process.env.UTILITIES_API_URL?.trim().replace(/\/$/, '');
     if (!baseUrl) {
       throw new ServiceUnavailableException('Falta la variable UTILITIES_API_URL');
@@ -50,6 +54,7 @@ export class RegistrationService {
             Accept: 'application/json',
             'Content-Length': Buffer.byteLength(payload),
             Connection: 'close',
+            ...(origin ? { Origin: origin } : {}),
           },
           timeout: 30_000,
         },

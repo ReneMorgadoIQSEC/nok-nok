@@ -7,6 +7,7 @@ export interface LoginResult {
 export interface PasskeyLoginOptionsInput {
     identityId: string;
     email: string;
+    origin: string;
 }
 export interface DeleteCredentialInput {
     identityId: string;

@@ -18,12 +18,12 @@ export class AuthService {
     return this.request(`/UserRegistration/GetIdentityIdByEmail/${encodeURIComponent(email)}`, 'GET');
   }
 
-  passkeyLoginOptions(input: PasskeyLoginOptionsInput): Promise<LoginResult> {
-    return this.request('/Challenge/OptionsPassKeyLogin', 'POST', input);
+  passkeyLoginOptions(input: PasskeyLoginOptionsInput, origin?: string): Promise<LoginResult> {
+    return this.request('/Challenge/OptionsPassKeyLogin', 'POST', input, origin);
   }
 
-  validatePasskey(input: ValidatePasskeyInput): Promise<LoginResult> {
-    return this.request('/Authentication/ValidatePassKey', 'POST', input);
+  validatePasskey(input: ValidatePasskeyInput, origin?: string): Promise<LoginResult> {
+    return this.request('/Authentication/ValidatePassKey', 'POST', input, origin);
   }
 
   getCredentials(identityId: string): Promise<LoginResult> {
@@ -34,7 +34,12 @@ export class AuthService {
     return this.request('/Authentication/DeleteCredential', 'POST', input);
   }
 
-  private request(path: string, method: 'GET' | 'POST', body?: unknown): Promise<LoginResult> {
+  private request(
+    path: string,
+    method: 'GET' | 'POST',
+    body?: unknown,
+    origin?: string,
+  ): Promise<LoginResult> {
     const baseUrl = process.env.UTILITIES_API_URL?.trim().replace(/\/$/, '');
     if (!baseUrl) {
       throw new ServiceUnavailableException('Falta la variable UTILITIES_API_URL');
@@ -55,6 +60,7 @@ export class AuthService {
           headers: {
             Accept: 'application/json',
             Connection: 'close',
+            ...(origin ? { Origin: origin } : {}),
             ...(payload
               ? {
                   'Content-Type': 'application/json',

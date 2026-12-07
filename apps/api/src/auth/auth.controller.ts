@@ -1,4 +1,5 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Headers, HttpCode, Post, Query } from '@nestjs/common';
+import { requestOrigin } from '../request-origin';
 import { AuthService } from './auth.service';
 import { ValidatePasskeyInput } from './auth.types';
 
@@ -13,21 +14,35 @@ export class AuthController {
 
   @Post('passkey/options')
   @HttpCode(200)
-  passkeyOptions(@Body() body: { identityId?: unknown; email?: unknown }) {
-    return this.authService.passkeyLoginOptions({
-      identityId: this.requireText(body?.identityId, 'La identidad es obligatoria'),
-      email: this.requireText(body?.email, 'El correo es obligatorio'),
-    });
+  passkeyOptions(
+    @Body() body: { identityId?: unknown; email?: unknown; origin?: unknown },
+    @Headers('origin') origin?: string,
+  ) {
+    const requestPage = requestOrigin(typeof body?.origin === 'string' ? body.origin : origin);
+    return this.authService.passkeyLoginOptions(
+      {
+        identityId: this.requireText(body?.identityId, 'La identidad es obligatoria'),
+        email: this.requireText(body?.email, 'El correo es obligatorio'),
+        origin: this.requireText(requestPage, 'El origen es obligatorio'),
+      },
+      requestPage,
+    );
   }
 
   @Post('passkey')
   @HttpCode(200)
-  validatePasskey(@Body() body: { credential?: unknown; challenge?: unknown; identityId?: unknown }) {
-    return this.authService.validatePasskey({
-      credential: this.requireCredential(body?.credential),
-      challenge: this.requireText(body?.challenge, 'El challenge es obligatorio'),
-      identityId: this.requireText(body?.identityId, 'La identidad es obligatoria'),
-    });
+  validatePasskey(
+    @Body() body: { credential?: unknown; challenge?: unknown; identityId?: unknown },
+    @Headers('origin') origin?: string,
+  ) {
+    return this.authService.validatePasskey(
+      {
+        credential: this.requireCredential(body?.credential),
+        challenge: this.requireText(body?.challenge, 'El challenge es obligatorio'),
+        identityId: this.requireText(body?.identityId, 'La identidad es obligatoria'),
+      },
+      requestOrigin(origin),
+    );
   }
 
   @Get('credentials')

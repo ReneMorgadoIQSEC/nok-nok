@@ -17,11 +17,11 @@ let AuthService = class AuthService {
     getIdentityByEmail(email) {
         return this.request(`/UserRegistration/GetIdentityIdByEmail/${encodeURIComponent(email)}`, 'GET');
     }
-    passkeyLoginOptions(input) {
-        return this.request('/Challenge/OptionsPassKeyLogin', 'POST', input);
+    passkeyLoginOptions(input, origin) {
+        return this.request('/Challenge/OptionsPassKeyLogin', 'POST', input, origin);
     }
-    validatePasskey(input) {
-        return this.request('/Authentication/ValidatePassKey', 'POST', input);
+    validatePasskey(input, origin) {
+        return this.request('/Authentication/ValidatePassKey', 'POST', input, origin);
     }
     getCredentials(identityId) {
         return this.request(`/Authentication/GetCredentials/${encodeURIComponent(identityId)}`, 'GET');
@@ -29,7 +29,7 @@ let AuthService = class AuthService {
     deleteCredential(input) {
         return this.request('/Authentication/DeleteCredential', 'POST', input);
     }
-    request(path, method, body) {
+    request(path, method, body, origin) {
         const baseUrl = process.env.UTILITIES_API_URL?.trim().replace(/\/$/, '');
         if (!baseUrl) {
             throw new common_1.ServiceUnavailableException('Falta la variable UTILITIES_API_URL');
@@ -47,6 +47,7 @@ let AuthService = class AuthService {
                 headers: {
                     Accept: 'application/json',
                     Connection: 'close',
+                    ...(origin ? { Origin: origin } : {}),
                     ...(payload
                         ? {
                             'Content-Type': 'application/json',

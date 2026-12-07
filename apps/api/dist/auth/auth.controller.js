@@ -14,6 +14,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AuthController = void 0;
 const common_1 = require("@nestjs/common");
+const request_origin_1 = require("../request-origin");
 const auth_service_1 = require("./auth.service");
 let AuthController = class AuthController {
     authService;
@@ -23,18 +24,20 @@ let AuthController = class AuthController {
     identity(email) {
         return this.authService.getIdentityByEmail(this.requireText(email, 'El correo es obligatorio'));
     }
-    passkeyOptions(body) {
+    passkeyOptions(body, origin) {
+        const requestPage = (0, request_origin_1.requestOrigin)(typeof body?.origin === 'string' ? body.origin : origin);
         return this.authService.passkeyLoginOptions({
             identityId: this.requireText(body?.identityId, 'La identidad es obligatoria'),
             email: this.requireText(body?.email, 'El correo es obligatorio'),
-        });
+            origin: this.requireText(requestPage, 'El origen es obligatorio'),
+        }, requestPage);
     }
-    validatePasskey(body) {
+    validatePasskey(body, origin) {
         return this.authService.validatePasskey({
             credential: this.requireCredential(body?.credential),
             challenge: this.requireText(body?.challenge, 'El challenge es obligatorio'),
             identityId: this.requireText(body?.identityId, 'La identidad es obligatoria'),
-        });
+        }, (0, request_origin_1.requestOrigin)(origin));
     }
     credentials(identityId) {
         return this.authService.getCredentials(this.requireText(identityId, 'La identidad es obligatoria'));
@@ -93,16 +96,18 @@ __decorate([
     (0, common_1.Post)('passkey/options'),
     (0, common_1.HttpCode)(200),
     __param(0, (0, common_1.Body)()),
+    __param(1, (0, common_1.Headers)('origin')),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object]),
+    __metadata("design:paramtypes", [Object, String]),
     __metadata("design:returntype", void 0)
 ], AuthController.prototype, "passkeyOptions", null);
 __decorate([
     (0, common_1.Post)('passkey'),
     (0, common_1.HttpCode)(200),
     __param(0, (0, common_1.Body)()),
+    __param(1, (0, common_1.Headers)('origin')),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object]),
+    __metadata("design:paramtypes", [Object, String]),
     __metadata("design:returntype", void 0)
 ], AuthController.prototype, "validatePasskey", null);
 __decorate([

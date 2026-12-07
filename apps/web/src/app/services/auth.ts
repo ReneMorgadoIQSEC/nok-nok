@@ -45,7 +45,11 @@ export class AuthService {
   passkeyLoginOptions(input: { identityId: string; email: string }) {
     return this.http.post<UpstreamResult<Record<string, unknown>>>(
       `${environment.apiUrl}/auth/passkey/options`,
-      input,
+      {
+        identityId: input.identityId,
+        email: input.email,
+        origin: window.location.origin,
+      },
     );
   }
 
