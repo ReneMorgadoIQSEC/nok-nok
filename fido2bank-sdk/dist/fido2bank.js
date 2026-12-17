@@ -231,6 +231,38 @@ var Fido2BankBundle = (() => {
       this.Socket = Socket ?? globalThis.WebSocket;
       this.credentials = credentials ?? globalThis.navigator?.credentials;
     }
+    async createIdentity({ browserName, browserVersion, os } = {}) {
+      const payload = await this.request("POST", "/UserRegistration/CreateIndentityWeb", {
+        json: {
+          browserName: required(browserName, "Falta el navegador."),
+          browserVersion: required(browserVersion, "Falta la versi\xF3n del navegador."),
+          os: required(os, "Falta el sistema operativo.")
+        }
+      });
+      const identityId = payload.data?.identityId;
+      const deviceId = payload.data?.deviceId;
+      if (typeof identityId !== "string" || !identityId.trim() || typeof deviceId !== "string" || !deviceId.trim()) {
+        throw new Fido2BankError("NN-INTERNAL", "El servicio no entreg\xF3 la identidad.");
+      }
+      return { identityId: identityId.trim(), deviceId: deviceId.trim() };
+    }
+    async createUser({ identityId, deviceId, fullName, email, phoneNumber, password } = {}) {
+      const phone = typeof phoneNumber === "string" ? phoneNumber.trim() : "";
+      const account = {
+        identityId: required(identityId, "Falta la identidad."),
+        deviceId: required(deviceId, "Falta el dispositivo."),
+        fullName: required(fullName, "Falta el nombre."),
+        email: required(email, "Falta el correo."),
+        password: required(password, "Falta la contrase\xF1a."),
+        ...phone ? { phoneNumber: phone } : {}
+      };
+      await this.request("POST", "/UserRegistration/RegisterWeb", { json: account });
+      return {
+        identityId: account.identityId,
+        deviceId: account.deviceId,
+        email: account.email
+      };
+    }
     async getIdentity(email) {
       const clean = required(email, "Falta el correo.");
       const payload = await this.request(

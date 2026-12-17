@@ -84,6 +84,36 @@ const creation = {
   timeout: 120000,
 };
 
+test('crea la identidad y registra al usuario', async () => {
+  const { bank, calls } = client([
+    {
+      method: 'POST',
+      path: '/UserRegistration/CreateIndentityWeb',
+      respond: () => jsonResponse({
+        success: true,
+        message: 'Identidad creada correctamente.',
+        data: { identityId: 'id-nueva', deviceId: 'dev-nueva' },
+      }),
+    },
+    { method: 'POST', path: '/UserRegistration/RegisterWeb', respond: () => jsonResponse({ success: true, message: 'Usuario registrado.', data: {} }) },
+  ]);
+
+  assert.deepEqual(
+    await bank.createIdentity({ browserName: 'Chrome', browserVersion: '120', os: 'macOS' }),
+    { identityId: 'id-nueva', deviceId: 'dev-nueva' },
+  );
+  await bank.createUser({
+    identityId: 'id-nueva',
+    deviceId: 'dev-nueva',
+    fullName: 'Ana López',
+    email: 'ana@banco.test',
+    phoneNumber: '5512345678',
+    password: 'clave1234',
+  });
+  assert.equal(calls.at(-1).body.password, 'clave1234');
+  assert.equal(calls.at(-1).body.phoneNumber, '5512345678');
+});
+
 test('busca la cuenta por correo', async () => {
   const { bank } = client([identity]);
   assert.deepEqual(await bank.getIdentity('ana@banco.test'), { identityId: 'id-1', deviceId: 'dev-1' });

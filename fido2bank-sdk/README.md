@@ -17,12 +17,14 @@ const bank = new Fido2Bank({
 
 `origin` es el origen de la página. Si se omite, el SDK usa `location.origin`, igual que la web del proyecto. Ese origen tiene que estar dado de alta en el servicio: `https://localhost:3443` en local, o el dominio de Railway.
 
-El archivo para el navegador es `dist/fido2bank.js`. El de npm es `dist/fido2bank.mjs`.
+El archivo para el navegador es `dist/fido2bank.js`. El de npm es `dist/fido2bank.mjs`. El uso de cada método está en [USO.md](USO.md).
 
 ## Métodos
 
 | Método | Servicio |
 |---|---|
+| `createIdentity({ browserName, browserVersion, os })` | `POST /UserRegistration/CreateIndentityWeb` |
+| `createUser({ identityId, deviceId, fullName, email, phoneNumber, password })` | `POST /UserRegistration/RegisterWeb` |
 | `getIdentity(email)` | `GET /UserRegistration/GetIdentityIdByEmail/{email}` |
 | `register({ email, identityId, type })` | `POST /Challenge/OptionsPassKey` y `POST /Authentication/RegisterPassKey` |
 | `login({ email, identityId })` | `POST /Challenge/OptionsPassKeyLogin` y `POST /Authentication/ValidatePassKey` |

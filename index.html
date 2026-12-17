@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fido2Bank · ejemplo</title>
-<script src="/fido2bank.js?v=3"></script>
+<script src="/fido2bank.js?v=5"></script>
 <style>
   :root { --azul:#017BE0; --gris:#5b6470; --borde:#dde3ea; --fondo:#f5f7fa; }
   * { box-sizing: border-box; }
@@ -39,6 +39,8 @@
   .fb.mal { background:#fdecea; color:#b71c1c; }
   .fb:empty { display:none; }
   .metodo { margin-top:8px; display:flex; gap:8px; align-items:center; justify-content:space-between; }
+  .alta label { margin-top:10px; }
+  .alta label:first-of-type { margin-top:0; }
 </style>
 </head>
 <body>
@@ -47,6 +49,20 @@
   <p>Servicios: __UTILITIES_API_URL__</p>
 </header>
 <main>
+  <section class="alta">
+    <h2>Alta</h2>
+    <label for="alta-nombre">Nombre</label>
+    <input id="alta-nombre" autocomplete="name" placeholder="Ana López">
+    <label for="alta-correo">Correo</label>
+    <input id="alta-correo" type="email" autocomplete="email">
+    <label for="alta-telefono">Teléfono</label>
+    <input id="alta-telefono" inputmode="numeric" autocomplete="tel" maxlength="10" placeholder="10 dígitos">
+    <label for="alta-password">Contraseña</label>
+    <input id="alta-password" type="password" autocomplete="new-password" placeholder="Mínimo 8, con letra y número">
+    <button id="alta-crear" type="button">Crear usuario</button>
+    <div class="fb" id="fb-alta"></div>
+  </section>
+
   <section>
     <h2>Cuenta</h2>
     <label for="email">Correo</label>
@@ -205,6 +221,61 @@ async function correr(panel, accion) {
     return null;
   }
 }
+
+function datosAlta() {
+  const fullName = $('alta-nombre').value.trim();
+  const email = $('alta-correo').value.trim();
+  const phoneNumber = $('alta-telefono').value.trim();
+  const password = $('alta-password').value;
+  if (!/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]{3,100}$/.test(fullName)) {
+    throw new Error('El nombre debe tener al menos 3 letras.');
+  }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    throw new Error('Escribe un correo válido.');
+  }
+  if (!/^\d{10}$/.test(phoneNumber)) {
+    throw new Error('El teléfono debe tener 10 dígitos.');
+  }
+  if (!/^(?=.*[0-9])(?=.*[a-zA-Z]).{8,}$/.test(password)) {
+    throw new Error('La contraseña necesita 8 caracteres, con letra y número.');
+  }
+  return { fullName, email, phoneNumber, password };
+}
+
+function entorno() {
+  const agente = navigator.userAgent;
+  const browserName = /Edg\//.test(agente) ? 'Edge'
+    : /Chrome\//.test(agente) ? 'Chrome'
+      : /Firefox\//.test(agente) ? 'Firefox'
+        : /Safari\//.test(agente) ? 'Safari'
+          : 'Navegador';
+  const browserVersion = agente.match(/(?:Edg|Chrome|Firefox|Version)\/(\d+)/)?.[1] ?? '1';
+  const os = /Windows/.test(agente) ? 'Windows'
+    : /Mac/.test(agente) ? 'macOS'
+      : /Android/.test(agente) ? 'Android'
+        : /iPhone|iPad/.test(agente) ? 'iOS'
+          : 'Desconocido';
+  return { browserName, browserVersion, os };
+}
+
+$('alta-crear').onclick = () => correr('fb-alta', async (sdk) => {
+  const datosNuevos = datosAlta();
+  const identidad = await sdk.createIdentity(entorno());
+  const creada = await sdk.createUser({
+    identityId: identidad.identityId,
+    deviceId: identidad.deviceId,
+    fullName: datosNuevos.fullName,
+    email: datosNuevos.email,
+    phoneNumber: datosNuevos.phoneNumber,
+    password: datosNuevos.password,
+  });
+  $('email').value = creada.email;
+  cuenta = { email: creada.email, identityId: creada.identityId, deviceId: creada.deviceId };
+  mostrarCuenta(cuenta);
+  $('alta-password').value = '';
+  log('usuario creado', { email: creada.email, identityId: creada.identityId });
+  fb('fb-alta', 'Usuario creado. Ya puedes habilitar la passkey.', 'ok');
+});
 
 $('email').addEventListener('input', () => {
   if (!cuenta || cuenta.email === correo()) return;

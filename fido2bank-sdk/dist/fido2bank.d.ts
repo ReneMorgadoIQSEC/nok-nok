@@ -51,6 +51,19 @@ export class Fido2BankError extends Error {
 
 export class Fido2Bank {
   constructor(options: Fido2BankOptions);
+  createIdentity(input: {
+    browserName: string;
+    browserVersion: string;
+    os: string;
+  }): Promise<Identity>;
+  createUser(input: {
+    identityId: string;
+    deviceId: string;
+    fullName: string;
+    email: string;
+    phoneNumber?: string;
+    password: string;
+  }): Promise<Identity & { email: string }>;
   getIdentity(email: string): Promise<Identity>;
   register(input: {
     email: string;
