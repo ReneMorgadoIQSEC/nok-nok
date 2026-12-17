@@ -1,0 +1,35 @@
+@startuml 10_hu_f1_enrolamiento
+!include _estilo.iuml
+title HU-F1 · Habilitar passkey o llave física (enrolamiento web)
+autonumber
+
+actor "Usuario\n(ya autenticado)" as U
+participant "Sitio del cliente\n+ SDK web" as WEB C_NUEVO
+participant "Backend del cliente" as BC C_TERCERO
+participant "Navegador\n(WebAuthn)" as NAV C_TERCERO
+participant "API Nok Nok /v1" as API C_NUEVO
+database "Base Nok Nok" as DB C_NUEVO
+
+U -> WEB : "Habilitar passkey" / "Registrar llave"
+WEB -> BC : pide userToken
+BC -> BC : firma JWT ES256 con SU llave privada\n{sub: email, ext?, aud: noknok, exp 5 min, jti}
+BC --> WEB : userToken
+WEB -> API : POST /v1/register/options\n{userToken, type: PASSKEY | SECURITY_KEY}
+API -> API : valida firma (llave pública del cliente),\naud, exp, jti sin usar
+API -> DB : user (alta si no existe, por ext o email)\nwebauthn_request REGISTER (2 min) · used_token
+API --> WEB : requestId + CreationOptions\n(rp.id = dominio del cliente, hints, excludeCredentials)
+WEB -> NAV : navigator.credentials.create
+NAV -> U : huella / rostro / PIN · o tocar la llave
+NAV --> WEB : atestación
+WEB -> API : POST /v1/register/verify {requestId, atestación}
+API -> API : origen registrado, rpId, UV,\n(atestación MDS3 si el cliente la exige)
+API -> DB : credential {id, type, aaguid, name}
+API --> WEB : resultado firmado\n{event: ENROLLED, method, id, name}
+WEB -> BC : resultado
+BC -> BC : valida con el JWKS de Nok Nok\ny que sub sea SU usuario
+BC --> U : "Listo, ya puedes entrar con tu passkey"
+
+alt userToken vencido, usado o de otro cliente
+  API --> WEB : NN-TOKEN
+end
+@enduml

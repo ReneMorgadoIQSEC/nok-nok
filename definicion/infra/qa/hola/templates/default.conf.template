@@ -1,0 +1,11 @@
+server {
+    listen ${NGINX_PORT};
+    location / {
+        root /usr/share/nginx/html;
+        index index.html;
+    }
+    location = /salud {
+        default_type application/json;
+        return 200 '{"ok":true}';
+    }
+}

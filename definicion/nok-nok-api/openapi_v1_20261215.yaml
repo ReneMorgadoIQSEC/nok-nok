@@ -1,0 +1,597 @@
+openapi: 3.0.3
+info:
+  title: Nok Nok API v1
+  version: "3.0"
+  description: |
+    Contrato del API de Nok Nok según las HU v3.0: fase 1 (web) y fase 2 (celular).
+
+    **Quién llama.** El **SDK web** del cliente, desde el navegador, en un origen registrado. Cada llamada lleva el header
+    `X-NokNok-Client: <clientId>`. Si el navegador manda el header `Origin`, debe ser uno de los orígenes del cliente.
+
+    **userToken.** Lo emite el backend del cliente para su usuario ya autenticado.
+    - JWT **ES256**; `kid` en el encabezado = una llave pública registrada en Nok Nok.
+    - Claims: `iss` = clientId, `aud` = `"noknok"`, `sub` = correo, `ext` = id del usuario en el cliente (opcional), `iat`, `exp` (máximo 5 minutos), `jti`.
+    - Es **de un solo uso**.
+
+    **Resultado firmado.** Al terminar cada operación, Nok Nok regresa `{result}`.
+    - JWT ES256 con 2 minutos de vigencia.
+    - El SDK lo entrega al backend del cliente, que lo valida con el JWKS (`/v1/.well-known/jwks.json`).
+    - El backend del cliente debe comprobar `iss` = `noknok`, `aud` = su clientId y `exp`, que `event` sea el esperado y, en un login, que `nonce` sea el que emitió.
+    - El backend del cliente también debe rechazar un `jti` ya usado.
+
+    **Errores.** Responden `{code, message}`, donde `message` está listo para mostrarse al usuario.
+
+    **Fase 2 · celular.**
+    - QR firmados por Nok Nok: `{6 campos}|{kid}|{firma}`. La firma es ECDSA P-256/SHA-256 (DER, base64url) de los 6 campos unidos con `|`; se valida con `GET /v1/keys`.
+      - Vínculo: `v1|link|{clientId}|{linkId}|{secreto}|{exp}`.
+      - Login: `v1|qr|{clientId}|{requestId}|{nonceQR}|{exp}`.
+    - Llave del dispositivo: EC P-256 en Keystore o Secure Enclave; cada uso pide biometría o PIN. La llave pública va como SPKI DER en base64url y las firmas como ECDSA SHA-256 DER en base64url.
+    - Peticiones firmadas por el celular (esquema `deviceSignature`), con tres headers:
+      - `X-NokNok-Device: {deviceId}`;
+      - `X-NokNok-Time: {segundos unix}`;
+      - `X-NokNok-Signature`: firma de `v1|{MÉTODO}|{ruta?query}|{time}|{base64url(sha256(cuerpo))}`.
+
+      Se aceptan ±120 s y cada firma sirve una sola vez.
+    - Atestación de la llave al vincular (DEC-26):
+      - Android Key Attestation, con `challenge = SHA-256("v1|device-att|{clientId}|{ref}")`;
+      - iOS App Attest, con `clientData = "v1|device-att|{clientId}|{ref}|{publicKey}"`.
+
+      `ref` es el `linkId` (modo A) o el `jti` del userToken (modo B). La prueba de posesión es la firma de `v1|device-proof|{clientId}|{ref}`.
+    - **Socket** `GET /v1/events?ticket=` (WebSocket). Solo acepta conexiones desde el origen que creó la solicitud.
+      - Mensajes JSON `{type}`: `PENDING{expiresAt}`, `SCANNED`, `APPROVED{result}`, `LINKED{result}`, `REJECTED`, `EXPIRED`, `CANCELED`, `PUSH_FAILED`.
+      - Cierra con 1000 en un estado final y con 4409 si otra conexión usa el mismo ticket.
+      - Se puede reconectar con el mismo ticket; el servidor manda el estado actual.
+      - Antes del upgrade responde 401 (ticket inválido) o 403 (otro origen).
+  contact: { name: IQsec Nok Nok }
+servers:
+  - url: https://noknok-api.marindevsolutions.com
+    description: QA
+  - url: http://localhost:5200
+    description: local
+tags:
+  - name: HU-F1 Habilitar
+  - name: HU-C1 Inicio de sesión
+  - name: HU-C3 Métodos del usuario
+  - name: HU-M1 Vincular celular
+  - name: HU-F3/F4 Aprobar con el celular
+  - name: Celular
+  - name: Público
+paths:
+  /v1/devices/link:
+    post:
+      tags: [HU-M1 Vincular celular]
+      summary: QR de vínculo para la app Nok Nok Authenticator (modo A, SDK web)
+      description: |
+        Requisitos: `mobile_mode = AUTHENTICATOR` y header `Origin`. Consume el userToken.
+
+        Hay un QR activo por usuario. Vigencia: `link_ttl` (120 s base).
+      parameters: [ { $ref: '#/components/parameters/Client' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [userToken], properties: { userToken: { type: string } } } } } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  linkId: { type: string, format: uuid }
+                  qr: { type: string }
+                  expiresAt: { type: string, format: date-time }
+                  expiresIn: { type: integer }
+                  ticket: { type: string, description: Para /v1/events y cancelar }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /v1/devices/link/{linkId}:
+    get:
+      tags: [HU-M1 Vincular celular]
+      summary: La app authenticator lee el QR (cliente y correo enmascarado); marca SCANNED
+      parameters:
+        - { name: linkId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: X-NokNok-Link-Secret, in: header, required: true, schema: { type: string }, description: Secreto del QR }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              example: { linkId: "…", clientId: "…", clientName: Banco A, logoUrl: null, email: "c***@mail.com", expiresAt: "…" }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+  /v1/devices/link/{linkId}/cancel:
+    post:
+      tags: [HU-M1 Vincular celular]
+      summary: Cancela el QR de vínculo (SDK web, con el ticket)
+      parameters:
+        - $ref: '#/components/parameters/Client'
+        - { name: linkId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { ticket: { type: string } } } } } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Error' }
+  /v1/devices:
+    post:
+      tags: [HU-M1 Vincular celular]
+      summary: Registra la llave del dispositivo
+      description: |
+        Dos modos:
+        - **Modo A** (app authenticator): `linkId` + `secret`. La atestación es obligatoria y el canal de push es `NOKNOK`.
+        - **Modo B** (SDK en la app del cliente): `userToken` + header `X-NokNok-Client` + `appId` (una app registrada del cliente). La atestación depende de `device_attestation_required` y el canal de push es `CLIENTE`.
+
+        Si el usuario ya tenía un celular, ese queda revocado (DEC-16) y el resultado trae `replacedDevice`.
+
+        El resultado firmado lleva `event` = `DEVICE_LINKED` y `method` = `DEVICE`. En modo A también sale por el socket como `LINKED`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [publicKey, proof, platform, model]
+              properties:
+                linkId: { type: string, format: uuid }
+                secret: { type: string }
+                userToken: { type: string }
+                publicKey: { type: string, description: SPKI EC P-256 base64url }
+                proof: { type: string, description: 'firma de v1|device-proof|{clientId}|{linkId o jti}' }
+                attestation:
+                  type: object
+                  properties:
+                    format: { type: string, enum: [android-key, apple-appattest] }
+                    certificateChain: { type: array, items: { type: string }, description: 'Android: base64 DER, hoja primero' }
+                    keyId: { type: string, description: 'iOS: keyId de App Attest (base64)' }
+                    attestationObject: { type: string, description: 'iOS: base64 CBOR' }
+                platform: { type: string, enum: [ANDROID, IOS] }
+                model: { type: string, example: Pixel 8 }
+                os: { type: string }
+                appVersion: { type: string }
+                appId: { type: string, description: 'Modo B: paquete Android o TeamID.bundle' }
+                pushToken: { type: string, description: Token de FCM }
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { type: object, properties: { deviceId: { type: string, format: uuid }, result: { type: string } } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+  /v1/devices/me:
+    get:
+      tags: [Celular]
+      summary: deviceStatus (ACTIVE / REVOKED)
+      security: [ { deviceSignature: [] } ]
+      responses:
+        '200': { description: OK, content: { application/json: { example: { deviceId: "…", clientId: "…", status: ACTIVE, name: "Pixel 8 · Nok Nok Authenticator" } } } }
+        '401': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Celular]
+      summary: El celular se quita a sí mismo (revoca y cancela sus solicitudes)
+      security: [ { deviceSignature: [] } ]
+      responses:
+        '200': { description: OK }
+        '401': { $ref: '#/components/responses/Error' }
+  /v1/devices/me/push-token:
+    put:
+      tags: [Celular]
+      summary: setPushToken
+      security: [ { deviceSignature: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { pushToken: { type: string } } } } } }
+      responses:
+        '200': { description: OK }
+        '401': { $ref: '#/components/responses/Error' }
+  /v1/login/device:
+    post:
+      tags: [HU-F3/F4 Aprobar con el celular]
+      summary: Pide la aprobación del celular vinculado (QR o push)
+      description: |
+        Requiere `mobile_mode` y header `Origin`. `channel` es `PUSH` por defecto. Vigencia: `qr_ttl` para QR y `push_ttl` (mínimo 60 s) para push.
+
+        **No revela cuentas**: si el correo no tiene celular, la respuesta tiene la misma forma, pero la solicitud nunca se aprueba.
+
+        Límites por correo cada 10 minutos: 10 solicitudes, de las cuales 3 pueden ser push. Un push nuevo cancela el anterior que siga pendiente.
+
+        En push, la web muestra `matchNumber` (DEC-29).
+      parameters: [ { $ref: '#/components/parameters/Client' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, nonce]
+              properties:
+                email: { type: string }
+                channel: { type: string, enum: [PUSH, QR] }
+                nonce: { type: string, minLength: 8, maxLength: 200 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  requestId: { type: string, format: uuid }
+                  qr: { type: string, nullable: true }
+                  expiresAt: { type: string, format: date-time }
+                  expiresIn: { type: integer }
+                  ticket: { type: string }
+                  matchNumber: { type: integer, nullable: true }
+        '403': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /v1/auth/requests/{id}:
+    get:
+      tags: [HU-F3/F4 Aprobar con el celular]
+      summary: Contexto "¿Eres tú?" y challenge (celular)
+      description: |
+        En QR se manda `n` (el nonce del QR) y la solicitud queda SCANNED.
+
+        Solo el celular activo de la cuenta de la solicitud puede consultarla; cualquier otro recibe `NN-FIDO`.
+
+        En push, la respuesta trae `matchOptions` (3 números).
+      security: [ { deviceSignature: [] } ]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: n, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              example: { requestId: "…", channel: QR, clientId: "…", clientName: Banco A, logoUrl: null, browser: Chrome, os: Windows,
+                         location: "Mexico City, CMX, MX", ip: "201.141.3.x", createdAt: "…", expiresAt: "…", challenge: "…", matchOptions: null }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+  /v1/auth/requests/{id}/approve:
+    post:
+      tags: [HU-F3/F4 Aprobar con el celular]
+      summary: Aprueba (firma en el cuerpo, una sola biometría)
+      description: |
+        `signature` es la firma de `v1|approve|{requestId}|{challenge}|{matchNumber o vacío}`.
+
+        En push, si el número no coincide, la solicitud queda REJECTED y se registra un evento de seguridad.
+
+        La web recibe `APPROVED` con el resultado `LOGIN`, que lleva `method` = `DEVICE`, `channel` y `nonce`.
+      parameters: [ { name: id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deviceId, signature]
+              properties:
+                deviceId: { type: string, format: uuid }
+                signature: { type: string }
+                matchNumber: { type: integer }
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+  /v1/auth/requests/{id}/reject:
+    post:
+      tags: [HU-F3/F4 Aprobar con el celular]
+      summary: Rechaza (posible intento ajeno; queda evento de seguridad)
+      security: [ { deviceSignature: [] } ]
+      parameters: [ { name: id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '200': { description: OK }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /v1/auth/requests/{id}/cancel:
+    post:
+      tags: [HU-F3/F4 Aprobar con el celular]
+      summary: Cancela desde la web (con el ticket)
+      parameters:
+        - $ref: '#/components/parameters/Client'
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { ticket: { type: string } } } } } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Error' }
+  /v1/keys:
+    get:
+      tags: [Público]
+      summary: Igual que el JWKS (las apps verifican los QR con estas llaves)
+      responses:
+        '200': { description: JWKS }
+  /v1/register/options:
+    post:
+      tags: [HU-F1 Habilitar]
+      summary: Opciones para crear una passkey o registrar una llave física
+      description: |
+        Consume el userToken. Crea al usuario si no existe:
+        - por `ext` si viene;
+        - si no, por correo.
+
+        Regresa las opciones para `navigator.credentials.create()`, que se convierten con `PublicKeyCredential.parseCreationOptionsFromJSON`.
+
+        Diferencias según `type`:
+        - `PASSKEY`: `hints` = `client-device` y sin atestación.
+        - `SECURITY_KEY`: `cross-platform` y `hints` = `security-key`. Si el cliente exige atestación, también `attestation` = `direct`.
+
+        En ambos casos `residentKey` y `userVerification` son `required`, y `excludeCredentials` trae los métodos que el usuario ya tiene.
+      parameters: [ { $ref: '#/components/parameters/Client' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userToken, type]
+              properties:
+                userToken: { type: string }
+                type: { $ref: '#/components/schemas/Method' }
+      responses:
+        '200': { $ref: '#/components/responses/Options' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /v1/register/verify:
+    post:
+      tags: [HU-F1 Habilitar]
+      summary: Verifica la atestación y guarda la credencial
+      description: |
+        Se envía el `credential.toJSON()` del navegador. Tiene 2 minutos desde las opciones.
+
+        El resultado firmado lleva `event` = `ENROLLED`.
+
+        El nombre de la credencial sale del modelo, en este orden:
+        1. MDS3;
+        2. lista de gestores conocidos;
+        3. "Passkey" o "Llave de seguridad".
+      parameters: [ { $ref: '#/components/parameters/Client' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requestId, credential]
+              properties:
+                requestId: { type: string, format: uuid }
+                credential: { $ref: '#/components/schemas/AttestationCredential' }
+      responses:
+        '200': { $ref: '#/components/responses/Result' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+  /v1/login/options:
+    post:
+      tags: [HU-C1 Inicio de sesión]
+      summary: Opciones para iniciar sesión con passkey o llave física
+      description: |
+        No requiere userToken. El `nonce` lo genera el backend del cliente y regresa en el resultado.
+
+        **No revela si el correo tiene cuenta.** Sin credenciales del tipo pedido, `allowCredentials` trae una credencial falsa, pero estable para ese correo.
+
+        Límites: 10 solicitudes por correo cada 10 minutos, además del límite por IP.
+      parameters: [ { $ref: '#/components/parameters/Client' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, type, nonce]
+              properties:
+                email: { type: string, format: email }
+                type: { $ref: '#/components/schemas/Method' }
+                nonce: { type: string, minLength: 8, maxLength: 200 }
+      responses:
+        '200': { $ref: '#/components/responses/Options' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /v1/login/verify:
+    post:
+      tags: [HU-C1 Inicio de sesión]
+      summary: Verifica la firma y regresa el resultado LOGIN
+      description: |
+        El resultado firmado lleva `event` = `LOGIN`, junto con `nonce`, `method` y `credential{id,name}`.
+
+        Si el contador de firmas retrocede (posible clon), la operación se rechaza y queda un evento de seguridad.
+      parameters: [ { $ref: '#/components/parameters/Client' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requestId, credential]
+              properties:
+                requestId: { type: string, format: uuid }
+                credential: { $ref: '#/components/schemas/AssertionCredential' }
+      responses:
+        '200': { $ref: '#/components/responses/Result' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+  /v1/credentials:
+    get:
+      tags: [HU-C3 Métodos del usuario]
+      summary: Lista los métodos activos del usuario
+      description: Sin datos criptográficos. En la fase 2 incluye el celular vinculado (`method` = `DEVICE`).
+      security: [ { userToken: [] } ]
+      parameters: [ { $ref: '#/components/parameters/Client' } ]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  credentials:
+                    type: array
+                    items: { $ref: '#/components/schemas/CredentialInfo' }
+        '401': { $ref: '#/components/responses/Error' }
+  /v1/credentials/{id}:
+    delete:
+      tags: [HU-C3 Métodos del usuario]
+      summary: Quita un método (queda REMOVED)
+      description: |
+        Responde 404 si el método no existe o es de otro usuario; no distingue entre los dos casos.
+
+        Las solicitudes de login abiertas de ese tipo se cancelan.
+
+        El resultado firmado lleva `event` = `REMOVED`.
+      security: [ { userToken: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/Client'
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { $ref: '#/components/responses/Result' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /v1/user:
+    delete:
+      tags: [HU-C3 Métodos del usuario]
+      summary: Baja del usuario
+      description: |
+        Borra al usuario, sus credenciales y su celular. Los eventos de seguridad se conservan sin datos personales.
+
+        El resultado firmado lleva `event` = `USER_DELETED`, exista o no el usuario.
+      security: [ { userToken: [] } ]
+      parameters: [ { $ref: '#/components/parameters/Client' } ]
+      responses:
+        '200': { $ref: '#/components/responses/Result' }
+        '401': { $ref: '#/components/responses/Error' }
+  /v1/.well-known/jwks.json:
+    get:
+      tags: [Público]
+      summary: Llaves públicas de Nok Nok (validan resultados y QR)
+      responses:
+        '200':
+          description: JWKS
+          content:
+            application/json:
+              example: { keys: [ { kty: EC, crv: P-256, x: "…", y: "…", kid: noknok-1, use: sig, alg: ES256 } ] }
+  /salud:
+    get:
+      tags: [Público]
+      summary: Salud del servicio
+      responses:
+        '200': { description: OK, content: { application/json: { example: { ok: true } } } }
+components:
+  securitySchemes:
+    deviceSignature:
+      type: apiKey
+      in: header
+      name: X-NokNok-Signature
+      description: Junto con X-NokNok-Device y X-NokNok-Time (ver la descripción general).
+    userToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT ES256 del cliente (un solo uso)
+  parameters:
+    Client:
+      name: X-NokNok-Client
+      in: header
+      required: true
+      schema: { type: string, format: uuid }
+      description: clientId (público) del sitio.
+  schemas:
+    Method:
+      type: string
+      enum: [PASSKEY, SECURITY_KEY]
+    Error:
+      type: object
+      properties:
+        code:
+          type: string
+          description: |
+            NN-CLIENT (403), NN-TOKEN (401), NN-VALIDATION (400), NN-FIDO (400), NN-METHOD (400/403),
+            NN-DUPLICATE (409), NN-LIMIT (409), NN-USED (409), NN-EXPIRED (410), NN-NOT-FOUND (404), NN-RATE (429), NN-INTERNAL (500),
+            NN-QR-INVALID (400), NN-ATTESTATION (400), NN-SIGNATURE (400/401), NN-PLATFORM (403)
+        message: { type: string }
+    AttestationCredential:
+      type: object
+      description: Salida de PublicKeyCredential.toJSON() de create().
+      properties:
+        id: { type: string }
+        rawId: { type: string }
+        type: { type: string, example: public-key }
+        authenticatorAttachment: { type: string, enum: [platform, cross-platform] }
+        response:
+          type: object
+          properties:
+            clientDataJSON: { type: string }
+            attestationObject: { type: string }
+            transports: { type: array, items: { type: string } }
+    AssertionCredential:
+      type: object
+      description: Salida de PublicKeyCredential.toJSON() de get().
+      properties:
+        id: { type: string }
+        rawId: { type: string }
+        type: { type: string }
+        response:
+          type: object
+          properties:
+            clientDataJSON: { type: string }
+            authenticatorData: { type: string }
+            signature: { type: string }
+            userHandle: { type: string }
+    CredentialInfo:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        method: { type: string, enum: [PASSKEY, SECURITY_KEY, DEVICE] }
+        name: { type: string, example: Gestor de contraseñas de Google }
+        createdAt: { type: string, format: date-time }
+        lastUsedAt: { type: string, format: date-time, nullable: true }
+    ResultClaims:
+      type: object
+      description: Payload del JWT `result`.
+      properties:
+        iss: { type: string, example: noknok }
+        aud: { type: string, description: clientId }
+        sub: { type: string, description: correo }
+        ext: { type: string }
+        event: { type: string, enum: [ENROLLED, LOGIN, REMOVED, USER_DELETED, DEVICE_LINKED] }
+        method: { type: string, enum: [PASSKEY, SECURITY_KEY, DEVICE, USER] }
+        credential:
+          type: object
+          properties:
+            id: { type: string }
+            name: { type: string }
+            createdAt: { type: string, format: date-time }
+        nonce: { type: string }
+        jti: { type: string }
+        iat: { type: integer }
+        exp: { type: integer }
+  responses:
+    Options:
+      description: Opciones WebAuthn (JSON) y el id de la solicitud.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              requestId: { type: string, format: uuid }
+              options: { type: object }
+              expiresAt: { type: string, format: date-time }
+    Result:
+      description: Resultado firmado.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              result: { type: string, description: 'JWT ES256; ver ResultClaims' }
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }

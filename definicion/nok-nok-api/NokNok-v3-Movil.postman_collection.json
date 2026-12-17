@@ -1,0 +1,1368 @@
+{
+  "info": {
+    "_postman_id": "f5d0ac69-cd06-5a2e-81ba-7755188d04bc",
+    "name": "Nok Nok API v3 · Movil (app)",
+    "description": "**Colección MÓVIL**: lo que llama la **app** (SDK móvil del cliente en modo B o app Nok Nok Authenticator en modo A): vincular el celular, aprobar o rechazar el login por QR y por push, y las peticiones firmadas del dispositivo.\nLos pasos marcados **[simula web]** crean las solicitudes que en la realidad pide la web, para que la colección corra completa sola. La parte web está en la colección **Web**.\n\n\nAPI Nok Nok v3 (HU v3.0, proyecto NokNok.Api). Contrato completo: GET {{baseUrl}}/v1/openapi.yaml.\n\n**Servidor de QA:** `baseUrl` = `http://18.119.255.163:9020` (Docker en `/Dockers/NokNok`, sin dominio ni HTTPS).\nYa trae el cliente de prueba **QA-POSTMAN** (`clientId`, `webOrigin` y `appId` llenos; modo B, sin atestación).\nSolo falta pegar en `clientPrivateKeyPem` su llave privada, que se entrega aparte (ambiente `NokNok-v3-QA` en `_secrets/noknok-api/`, no se versiona).\nEn QA no hay credenciales de Firebase: el push real falla y el socket avisa `PUSH_FAILED`, pero la solicitud se puede aprobar igual.\n\n**Otro cliente u otro servidor**\n1. Dar de alta un cliente con `NokNok.Api/DataBase/Scripts/alta_cliente.sql`. Para probar todo desde Postman, con modo B:\n   - `mobile_mode = 'SDK'`;\n   - una app ANDROID en `client_app` igual a la variable `appId`;\n   - `device_attestation_required = false`.\n2. Llave del cliente (simula su backend). Hay dos opciones:\n   - dejar `clientPrivateKeyPem` vacío: la primera petición genera una llave e imprime en la consola el JWK público, que se registra en `noknok.client_key` con el `kid` de `clientKid`;\n   - pegar en `clientPrivateKeyPem` una llave EC P-256 PKCS#8 que ya esté registrada.\n3. Llenar `baseUrl` (local: `http://localhost:5200`), `clientId`, `webOrigin` (un origen del cliente), `email` y `appId`.\n\n**Cómo firma la colección.** El script de la colección, que corre antes de cada petición, hace tres cosas:\n- descarga jsrsasign de cdnjs una sola vez;\n- genera un **userToken nuevo** para cada petición (ES256, 4 minutos, un solo uso);\n- simula la llave del celular: firma las peticiones marcadas con `X-NN-Sign` (`device`, `proof`, `approve`). El marcador se quita antes de enviar.\n\n**Orden.** Correr las carpetas en orden (Runner o newman); pasan de punta a punta.\n\n**Lo que Postman no puede hacer** (carpeta 9 de cada colección, plantillas):\n- verificar WebAuthn (lo hace el navegador con `navigator.credentials`);\n- el vínculo en modo A (la app authenticator exige atestación de hardware).\n\n**Socket.** La web recibe los eventos por WebSocket en `{{baseUrl}}/v1/events?ticket={{ticket}}`, con el header `Origin: {{webOrigin}}`. Se puede abrir como petición WebSocket de Postman.\n\nEn push, si no hay credencial de Firebase el envío falla y la web recibe `PUSH_FAILED`, pero la aprobación funciona igual.\n",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Nok Nok v3 · script de la coleccion (corre antes de cada peticion).",
+          "// - Genera un userToken NUEVO por peticion (son de un solo uso) en {{userToken}}, firmado con clientPrivateKeyPem (ES256).",
+          "// - Encabezado marcador X-NN-Sign (se quita antes de enviar):",
+          "//     device  → firma la peticion con la llave del celular (X-NokNok-Device / Time / Signature)",
+          "//     proof   → llave publica y firma de prueba para POST /v1/devices (modo B) en {{devicePublicKey}} / {{deviceProof}}",
+          "//     approve → firma de aprobacion en {{approveSignature}}",
+          "// La libreria jsrsasign se descarga de cdnjs la primera vez y queda en la variable nn_lib.",
+          "function run() {",
+          "    var navigator = {}; var window = {};",
+          "    eval(pm.collectionVariables.get('nn_lib'));",
+          "    var v = pm.collectionVariables;",
+          "    function b64u(hex) { return hextob64u(hex); }",
+          "",
+          "    // Llave del cliente (simula su backend). Si falta, se genera y se imprime el JWK publico para darlo de alta.",
+          "    if (!pm.variables.get('clientPrivateKeyPem')) {",
+          "        var kp = KEYUTIL.generateKeypair('EC', 'secp256r1');",
+          "        v.set('clientPrivateKeyPem', KEYUTIL.getPEM(kp.prvKeyObj, 'PKCS8PRV'));",
+          "        var jwk = KEYUTIL.getJWKFromKey(kp.pubKeyObj);",
+          "        v.set('clientPublicJwk', JSON.stringify({ kty: 'EC', crv: 'P-256', x: jwk.x, y: jwk.y }));",
+          "        console.log('Llave del cliente generada. JWK publico para noknok.client_key:', pm.variables.get('clientPublicJwk'));",
+          "    }",
+          "",
+          "    // userToken nuevo",
+          "    var now = Math.floor(Date.now() / 1000);",
+          "    var jti = KJUR.crypto.Util.getRandomHexOfNbytes(16);",
+          "    var payload = { iss: pm.variables.get('clientId'), aud: 'noknok', sub: pm.variables.get('email'), iat: now, nbf: now, exp: now + 240, jti: jti };",
+          "    if (pm.variables.get('externalUserId')) payload.ext = pm.variables.get('externalUserId');",
+          "    var token = KJUR.jws.JWS.sign('ES256', JSON.stringify({ alg: 'ES256', typ: 'JWT', kid: pm.variables.get('clientKid') }), JSON.stringify(payload),",
+          "        KEYUTIL.getKey(pm.variables.get('clientPrivateKeyPem')));",
+          "    pm.variables.set('userToken', token);",
+          "    pm.variables.set('userTokenJti', jti);",
+          "    if (!pm.variables.get('nonce')) v.set('nonce', 'nonce-' + KJUR.crypto.Util.getRandomHexOfNbytes(12));",
+          "",
+          "    var marker = pm.request.headers.get('X-NN-Sign');",
+          "    if (!marker) return;",
+          "    pm.request.headers.remove('X-NN-Sign');",
+          "",
+          "    // Llave del dispositivo (simula Keystore / Secure Enclave). En Postman no hay atestacion: modo B con un cliente que no la exige.",
+          "    if (!pm.variables.get('deviceKeyPem')) {",
+          "        var dk = KEYUTIL.generateKeypair('EC', 'secp256r1');",
+          "        v.set('deviceKeyPem', KEYUTIL.getPEM(dk.prvKeyObj, 'PKCS8PRV'));",
+          "        v.set('devicePublicKey', b64u(pemtohex(KEYUTIL.getPEM(dk.pubKeyObj), 'PUBLIC KEY')));",
+          "    }",
+          "    function deviceSign(message) {",
+          "        var sig = new KJUR.crypto.Signature({ alg: 'SHA256withECDSA' });",
+          "        sig.init(KEYUTIL.getKey(pm.variables.get('deviceKeyPem')));",
+          "        sig.updateString(message);",
+          "        return b64u(sig.sign());   // DER",
+          "    }",
+          "",
+          "    if (marker === 'proof') {",
+          "        pm.variables.set('deviceProof', deviceSign('v1|device-proof|' + pm.variables.get('clientId') + '|' + jti));",
+          "    } else if (marker === 'approve') {",
+          "        var m = pm.variables.get('matchNumberToSend') || '';",
+          "        pm.variables.set('approveSignature', deviceSign('v1|approve|' + pm.variables.get('requestId') + '|' + pm.variables.get('challenge') + '|' + m));",
+          "    } else if (marker === 'device') {",
+          "        var path = pm.variables.replaceIn(pm.request.url.getPathWithQuery());",
+          "        var body = pm.request.body && pm.request.body.raw ? pm.variables.replaceIn(pm.request.body.raw) : '';",
+          "        var time = String(Math.floor(Date.now() / 1000));",
+          "        var message = 'v1|' + pm.request.method.toUpperCase() + '|' + path + '|' + time + '|' + b64u(KJUR.crypto.Util.sha256(body));",
+          "        pm.request.headers.upsert({ key: 'X-NokNok-Device', value: pm.variables.get('deviceId') });",
+          "        pm.request.headers.upsert({ key: 'X-NokNok-Time', value: time });",
+          "        pm.request.headers.upsert({ key: 'X-NokNok-Signature', value: deviceSign(message) });",
+          "        if (body) pm.request.body.raw = body;",
+          "    }",
+          "}",
+          "",
+          "if (pm.collectionVariables.get('nn_lib')) {",
+          "    run();",
+          "} else {",
+          "    pm.sendRequest('https://cdnjs.cloudflare.com/ajax/libs/jsrsasign/11.1.0/jsrsasign-all-min.js', function (err, res) {",
+          "        if (err || res.code !== 200) { throw new Error('No se pudo descargar jsrsasign: ' + (err || res.code)); }",
+          "        pm.collectionVariables.set('nn_lib', res.text());",
+          "        run();",
+          "    });",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Decodifica el resultado firmado (si viene) para verlo en la consola. El backend del cliente lo valida con el JWKS.",
+          "try {",
+          "    var j = pm.response.json();",
+          "    if (j && j.result) {",
+          "        var p = JSON.parse(atob(j.result.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+          "        console.log('result:', JSON.stringify(p));",
+          "        pm.collectionVariables.set('lastResultEvent', p.event);",
+          "    }",
+          "} catch (e) { }"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://18.119.255.163:9020",
+      "type": "string"
+    },
+    {
+      "key": "clientId",
+      "value": "b1d940cb-757d-4deb-8b13-9eacee3c41e2",
+      "type": "string"
+    },
+    {
+      "key": "clientKid",
+      "value": "k1",
+      "type": "string"
+    },
+    {
+      "key": "clientPrivateKeyPem",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "clientPublicJwk",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "webOrigin",
+      "value": "https://web.qa-postman.noknok.mx",
+      "type": "string"
+    },
+    {
+      "key": "email",
+      "value": "movil.prueba@example.com",
+      "type": "string"
+    },
+    {
+      "key": "appId",
+      "value": "mx.noknok.qa.postman",
+      "type": "string"
+    },
+    {
+      "key": "nonce",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "deviceKeyPem",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "devicePublicKey",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "deviceId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "requestId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "ticket",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "qrNonce",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "challenge",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "matchNumberToSend",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "linkId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "linkSecret",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "linkTicket",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "credentialId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "registerRequestId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "loginRequestId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "lastUserToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "lastResultEvent",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "nn_lib",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Preparar",
+      "description": "Salud y llaves con las que la app verifica la firma de los QR. La llave del dispositivo (EC P-256) la genera el script la primera vez que hace falta (deviceKeyPem / devicePublicKey).",
+      "item": [
+        {
+          "name": "Salud",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/salud",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "salud"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('lastUserToken', pm.variables.get('userToken'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Llaves para verificar los QR",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/keys",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "keys"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('lastUserToken', pm.variables.get('userToken'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1. HU-M1 Vincular el celular",
+      "description": "Modo B (mobile_mode = SDK y app registrada en client_app): la app manda el userToken que le da su backend y la llave del dispositivo. En Postman no hay atestacion: el cliente debe tener device_attestation_required = false.\nModo A (mobile_mode = AUTHENTICATOR): la app Nok Nok lee el QR de vinculo; registrarse requiere atestacion de hardware (plantilla en la carpeta 9).",
+      "item": [
+        {
+          "name": "M1 B · Registrar el celular",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-NN-Sign",
+                "value": "proof"
+              },
+              {
+                "key": "X-NokNok-Client",
+                "value": "{{clientId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/devices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "devices"
+              ]
+            },
+            "description": "Modo B: la app del cliente recibe el userToken de su backend y registra la llave del dispositivo. proof = firma de v1|device-proof|{clientId}|{jti}.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userToken\": \"{{userToken}}\",\n  \"publicKey\": \"{{devicePublicKey}}\",\n  \"proof\": \"{{deviceProof}}\",\n  \"platform\": \"ANDROID\",\n  \"model\": \"Pixel 8\",\n  \"os\": \"Android 15\",\n  \"appVersion\": \"1.0.0\",\n  \"appId\": \"{{appId}}\",\n  \"pushToken\": \"fcm-token-de-prueba\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "pm.collectionVariables.set('deviceId', pm.response.json().deviceId);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('lastUserToken', pm.variables.get('userToken'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "[simula web] M1 A · QR de vinculo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-NokNok-Client",
+                "value": "{{clientId}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{webOrigin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/devices/link",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "devices",
+                "link"
+              ]
+            },
+            "description": "Solo con mobile_mode = AUTHENTICATOR (si no, 403 NN-METHOD).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userToken\": \"{{userToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200/403', function () { pm.expect(pm.response.code).to.be.oneOf([200, 403]); });",
+                  "if (pm.response.code === 200) { var j = pm.response.json(); pm.collectionVariables.set('linkId', j.linkId); pm.collectionVariables.set('linkTicket', j.ticket); pm.collectionVariables.set('linkSecret', j.qr.split('|')[4]); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('lastUserToken', pm.variables.get('userToken'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "M1 A · Leer el QR de vinculo",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-NokNok-Link-Secret",
+                "value": "{{linkSecret}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/devices/link/{{linkId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "devices",
+                "link",
+                "{{linkId}}"
+              ]
+            },
+            "description": "linkId y secret salen del QR v1|link|{clientId}|{linkId}|{secret}|{exp}|{kid}|{firma}. Regresa cliente y correo enmascarado; marca SCANNED."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200/400/404/405', function () { pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 405]); });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('lastUserToken', pm.variables.get('userToken'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. HU-F3 Aprobar login por QR",
+      "description": "La app lee el QR v1|qr|{clientId}|{requestId}|{qrNonce}|{exp}|{kid}|{firma}, verifica la firma con /v1/keys, muestra '¿Eres tu?' y aprueba con biometria. Los pasos [simula web] crean la solicitud.",
+      "item": [
+        {
+          "name": "[simula web] Solicitud por QR",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-NokNok-Client",
+                "value": "{{clientId}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{webOrigin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/login/device",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "login",
+                "device"
+              ]
+            },
+            "description": "La web pide la aprobacion del celular. Regresa requestId, ticket del socket y, en QR, el texto del QR; en push, el numero que la web muestra.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"channel\": \"QR\",\n  \"nonce\": \"{{nonce}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "var j = pm.response.json(); pm.collectionVariables.set('requestId', j.requestId); pm.collectionVariables.set('ticket', j.ticket); pm.collectionVariables.set('qrNonce', j.qr.split('|')[4]); pm.collectionVariables.set('matchNumberToSend', '');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('lastUserToken', pm.variables.get('userToken'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F3 Contexto '¿Eres tu?'",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-NN-Sign",
+                "value": "device"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/requests/{{requestId}}?n={{qrNonce}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "requests",
+                "{{requestId}}"
+              ],
+              "query": [
+                {
+                  "key": "n",
+                  "value": "{{qrNonce}}"
+                }
+              ]
+            },
+            "description": "Peticion firmada del celular tras leer el QR (n = qrNonce del QR). Regresa el contexto '¿Eres tu?' y el challenge."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "pm.collectionVariables.set('challenge', pm.response.json().challenge);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('lastUserToken', pm.variables.get('userToken'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F3 Aprobar",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-NN-Sign",
+                "value": "approve"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/requests/{{requestId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "requests",
+                "{{requestId}}",
+                "approve"
+              ]
+            },
+            "description": "signature = firma de v1|approve|{requestId}|{challenge}|{matchNumber o \"\"} con la llave del dispositivo.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"deviceId\": \"{{deviceId}}\",\n  \"signature\": \"{{approveSignature}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('lastUserToken', pm.variables.get('userToken'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F3 Aprobar otra vez -> NN-USED",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-NN-Sign",
+                "value": "approve"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/requests/{{requestId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "requests",
+                "{{requestId}}",
+                "approve"
+              ]
+            },
+            "description": "signature = firma de v1|approve|{requestId}|{challenge}|{matchNumber o \"\"} con la llave del dispositivo.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"deviceId\": \"{{deviceId}}\",\n  \"signature\": \"{{approveSignature}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', function () { pm.expect(pm.response.code).to.be.oneOf([409]); });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('lastUserToken', pm.variables.get('userToken'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "[simula web] Otra solicitud (para rechazar)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-NokNok-Client",
+                "value": "{{clientId}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{webOrigin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/login/device",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "login",
+                "device"
+              ]
+            },
+            "description": "La web pide la aprobacion del celular. Regresa requestId, ticket del socket y, en QR, el texto del QR; en push, el numero que la web muestra.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"channel\": \"QR\",\n  \"nonce\": \"{{nonce}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "var j = pm.response.json(); pm.collectionVariables.set('requestId', j.requestId); pm.collectionVariables.set('ticket', j.ticket); pm.collectionVariables.set('qrNonce', j.qr.split('|')[4]); pm.collectionVariables.set('matchNumberToSend', '');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('lastUserToken', pm.variables.get('userToken'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F3 Contexto",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-NN-Sign",
+                "value": "device"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/requests/{{requestId}}?n={{qrNonce}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "requests",
+                "{{requestId}}"
+              ],
+              "query": [
+                {
+                  "key": "n",
+                  "value": "{{qrNonce}}"
+                }
+              ]
+            },
+            "description": "Peticion firmada del celular tras leer el QR (n = qrNonce del QR). Regresa el contexto '¿Eres tu?' y el challenge."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "pm.collectionVariables.set('challenge', pm.response.json().challenge);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('lastUserToken', pm.variables.get('userToken'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F3 Rechazar (no fui yo)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-NN-Sign",
+                "value": "device"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/requests/{{requestId}}/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "requests",
+                "{{requestId}}",
+                "reject"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('lastUserToken', pm.variables.get('userToken'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. HU-F4 Aprobar login por push",
+      "description": "Llega un push FCM con data.requestId; la app muestra '¿Eres tu?' con 3 numeros y el usuario elige el que ve en la web.",
+      "item": [
+        {
+          "name": "[simula web] Solicitud por push",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-NokNok-Client",
+                "value": "{{clientId}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{webOrigin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/login/device",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "login",
+                "device"
+              ]
+            },
+            "description": "La web pide la aprobacion del celular. Regresa requestId, ticket del socket y, en QR, el texto del QR; en push, el numero que la web muestra.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"channel\": \"PUSH\",\n  \"nonce\": \"{{nonce}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "var j = pm.response.json(); pm.collectionVariables.set('requestId', j.requestId); pm.collectionVariables.set('ticket', j.ticket); pm.collectionVariables.set('matchNumberToSend', String(j.matchNumber)); console.log('La web muestra el numero', j.matchNumber);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('lastUserToken', pm.variables.get('userToken'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F4 Contexto con 3 opciones",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-NN-Sign",
+                "value": "device"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/requests/{{requestId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "requests",
+                "{{requestId}}"
+              ]
+            },
+            "description": "Al llegar el push (data: requestId). En push trae 3 numeros (matchOptions)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "var j = pm.response.json(); pm.collectionVariables.set('challenge', j.challenge); pm.test('3 opciones', function () { pm.expect(j.matchOptions.length).to.eql(3); });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('lastUserToken', pm.variables.get('userToken'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F4 Aprobar con el numero",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-NN-Sign",
+                "value": "approve"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/requests/{{requestId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "requests",
+                "{{requestId}}",
+                "approve"
+              ]
+            },
+            "description": "signature = firma de v1|approve|{requestId}|{challenge}|{matchNumber o \"\"} con la llave del dispositivo. matchNumber: el que eligio el usuario de los 3; si no coincide, la solicitud queda REJECTED.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"deviceId\": \"{{deviceId}}\",\n  \"signature\": \"{{approveSignature}}\",\n  \"matchNumber\": {{matchNumberToSend}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('lastUserToken', pm.variables.get('userToken'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Celular (peticiones firmadas)",
+      "description": "Peticiones firmadas con la llave del dispositivo: X-NokNok-Device, X-NokNok-Time (epoch s, ±120 s) y X-NokNok-Signature sobre v1|{METODO}|{path?query}|{time}|{b64url sha256(body)}.",
+      "item": [
+        {
+          "name": "Estado del celular (deviceStatus)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-NN-Sign",
+                "value": "device"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/devices/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "devices",
+                "me"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('lastUserToken', pm.variables.get('userToken'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Actualizar pushToken (setPushToken)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-NN-Sign",
+                "value": "device"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/devices/me/push-token",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "devices",
+                "me",
+                "push-token"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pushToken\": \"fcm-token-renovado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('lastUserToken', pm.variables.get('userToken'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Quitarse a si mismo (unlinkDevice)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-NN-Sign",
+                "value": "device"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/devices/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "devices",
+                "me"
+              ]
+            },
+            "description": "Revoca el celular y cancela sus solicitudes."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('lastUserToken', pm.variables.get('userToken'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Estado despues de quitarse -> REVOKED",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-NN-Sign",
+                "value": "device"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/devices/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "devices",
+                "me"
+              ]
+            },
+            "description": "deviceStatus acepta un celular revocado para que la app sepa que la quitaron y ofrezca vincular de nuevo."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "pm.test('REVOKED', function () { pm.expect(pm.response.text()).to.include('REVOKED'); });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('lastUserToken', pm.variables.get('userToken'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "[simula backend del cliente] Baja del usuario (limpieza)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-NokNok-Client",
+                "value": "{{clientId}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{webOrigin}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/user",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "user"
+              ]
+            },
+            "description": "Baja del usuario: quita sus metodos y revoca su celular."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('lastUserToken', pm.variables.get('userToken'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "9. Plantillas con atestacion (las llena la app)",
+      "description": "En Postman no hay atestacion de hardware.",
+      "item": [
+        {
+          "name": "M1 A · Registrar con el QR (app authenticator, requiere atestacion)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/devices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "devices"
+              ]
+            },
+            "description": "Android: certificateChain de Key Attestation con challenge SHA256(v1|device-att|{clientId}|{linkId}). iOS: App Attest con clientData v1|device-att|{clientId}|{linkId}|{publicKey}.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"linkId\": \"{{linkId}}\",\n  \"secret\": \"{{linkSecret}}\",\n  \"publicKey\": \"\",\n  \"proof\": \"\",\n  \"platform\": \"ANDROID\",\n  \"model\": \"Pixel 8\",\n  \"attestation\": {\n    \"format\": \"android-key\",\n    \"certificateChain\": []\n  },\n  \"pushToken\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('lastUserToken', pm.variables.get('userToken'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

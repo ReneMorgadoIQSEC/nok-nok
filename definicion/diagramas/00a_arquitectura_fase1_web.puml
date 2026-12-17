@@ -1,0 +1,39 @@
+@startuml 00a_arquitectura_fase1_web
+!pragma layout smetana
+!include _estilo.iuml
+title Nok Nok · Arquitectura fase 1 (web)\nPasskey o llave física en el sitio del cliente · Azul = nuevo · Gris = del cliente / externo
+
+left to right direction
+
+rectangle "LADO DEL CLIENTE" as CLI C_TERCERO {
+  component "Sitio web del cliente\n+ SDK web (TypeScript · npm)\nenroll · login · list · remove · deleteUser" as SWEB C_NUEVO
+  component "Backend del cliente\n(su login y sus usuarios)\nfirma userToken con SU llave privada\npone el nonce del login\nvalida el resultado con el JWKS" as BCLI C_TERCERO
+}
+
+component "Navegador\nWebAuthn · passkey · llave FIDO2" as WA C_TERCERO
+
+rectangle "NOK NOK" as NN C_NUEVO {
+  component "API /v1 (.NET 8 · Fido2NetLib)\nNokNok.Api en Web/nok-nok (DEC-31)\nregister · login · credentials · user" as API C_NUEVO
+  component "JWKS de Nok Nok\nfirma los resultados (ES256)" as JWKS C_NUEVO
+  database "Base Nok Nok (PostgreSQL)\nclient · client_key · user\ncredential · webauthn_request" as DB C_NUEVO
+}
+
+component "PANEL DE CONTROL (privado)\nscripts + audit_log" as PANEL C_NUEVO
+
+BCLI --> SWEB : userToken · nonce
+SWEB --> BCLI : resultado firmado
+SWEB --> WA : create / get
+SWEB --> API : HTTPS /v1
+BCLI --> JWKS : llave pública (caché)
+API --> DB
+API --> JWKS
+PANEL --> DB : dominio, orígenes,\nllave pública del cliente
+
+note as N1
+  Sin WS ni llamadas servidor a servidor (DEC-21). Tres firmas:
+  cliente → Nok Nok: userToken firmado por el cliente (DEC-19)
+  Nok Nok → cliente: resultado firmado con nonce (DEC-20)
+  navegador → Nok Nok: firma WebAuthn ligada al origen
+  rpId = dominio del cliente (DEC-22)
+end note
+@enduml

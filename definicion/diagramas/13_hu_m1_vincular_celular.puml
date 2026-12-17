@@ -1,0 +1,41 @@
+@startuml 13_hu_m1_vincular_celular
+!include _estilo.iuml
+title HU-M1 · Vincular el celular aprobador (fase 2)\nCada cliente usa una sola forma (mobile_mode)
+autonumber
+
+actor "Usuario\n(ya autenticado)" as U
+participant "Sitio del cliente\n+ SDK web" as WEB C_NUEVO
+participant "Backend del cliente" as BC C_TERCERO
+participant "API Nok Nok /v1\n+ socket" as API C_NUEVO
+participant "Celular: app Nok Nok Authenticator\no app del cliente + SDK móvil" as CEL C_NUEVO
+
+alt mobile_mode = AUTHENTICATOR (cliente sin app)
+  U -> WEB : "Agregar celular"
+  WEB -> BC : pide userToken
+  BC --> WEB : userToken
+  WEB -> API : POST /v1/devices/link {userToken}
+  API --> WEB : linkId, QR firmado (2 min, un uso), ticket
+  WEB -> API : WS /v1/events (ticket)
+  U -> CEL : escanea el QR
+  CEL -> CEL : verifica la firma del QR (GET /v1/keys)
+  CEL -> API : GET /v1/devices/link/{linkId} (secreto del QR)
+  API --> CEL : cliente + correo enmascarado
+  API --> WEB : SCANNED
+  CEL -> U : "¿Vincular con Banco A · c***@mail.com?"
+  U -> CEL : Vincular + biometría o PIN
+  CEL -> CEL : crea la llave del dispositivo\n(Keystore / Secure Enclave, no exportable)
+  CEL -> API : POST /v1/devices {linkId, secreto, llave pública,\nfirma de prueba, atestación, pushToken, datos}
+  API -> API : valida prueba de posesión y atestación (DEC-26);\nrevoca el celular anterior (DEC-16)
+  API --> CEL : deviceId
+  API --> WEB : LINKED (resultado firmado)
+  WEB -> BC : resultado {event: DEVICE_LINKED, name: "iPhone 12"}
+else mobile_mode = SDK (cliente con app)
+  U -> CEL : "Aprobar accesos a la web con este celular"
+  CEL -> BC : pide userToken
+  BC --> CEL : userToken
+  CEL -> CEL : biometría o PIN · crea la llave del dispositivo
+  CEL -> API : POST /v1/devices {userToken, llave pública,\nfirma de prueba, atestación?, pushToken, datos}
+  API --> CEL : resultado firmado {event: DEVICE_LINKED}
+  CEL -> BC : resultado
+end
+@enduml

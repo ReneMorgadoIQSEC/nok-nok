@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nok Nok v1 · web de prueba</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
+<style>
+  :root { --azul:#017BE0; --naranja:#FF5900; --gris:#5b6470; --borde:#dde3ea; --fondo:#f5f7fa; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--fondo); color:#1d2430; }
+  header { background:var(--azul); color:#fff; padding:14px 20px; }
+  header h1 { margin:0; font-size:18px; }
+  header small { opacity:.85; }
+  main { max-width:1100px; margin:0 auto; padding:16px; display:grid; gap:16px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  section { background:#fff; border:1px solid var(--borde); border-radius:12px; padding:16px; }
+  h2 { font-size:15px; margin:0 0 10px; }
+  label { font-size:13px; color:var(--gris); display:block; margin:8px 0 4px; }
+  input, select { width:100%; padding:8px 10px; border:1px solid var(--borde); border-radius:8px; font-size:14px; }
+  button { margin-top:10px; padding:9px 14px; border:0; border-radius:8px; background:var(--azul); color:#fff; font-size:14px; cursor:pointer; }
+  button.sec { background:#fff; color:var(--azul); border:1px solid var(--azul); }
+  button.peligro { background:#c62828; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; }
+  #qr { margin:12px auto; width:260px; min-height:20px; }
+  #qr img { margin:0 auto; }
+  .numero { font-size:56px; font-weight:700; color:var(--naranja); text-align:center; letter-spacing:4px; }
+  pre { background:#0f1720; color:#d6e2ee; padding:10px; border-radius:8px; font-size:12px; overflow:auto; max-height:320px; white-space:pre-wrap; word-break:break-all; }
+  .ok { color:#2e7d32; font-weight:600; } .mal { color:#c62828; font-weight:600; }
+  .full { grid-column: 1 / -1; }
+  code { background:#eef2f6; padding:1px 4px; border-radius:4px; }
+  .fb { margin-top:10px; font-size:13px; padding:8px 10px; border-radius:8px; background:#f1f4f8; color:#1d2430; word-break:break-word; }
+  .fb.ok { background:#e8f5e9; color:#1b5e20; } .fb.mal { background:#fdecea; color:#b71c1c; }
+  .fb:empty { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Nok Nok v1 · web de prueba</h1>
+  <small id="cfg">Cargando configuración…</small>
+</header>
+<main>
+  <section>
+    <h2>Usuario</h2>
+    <label>Correo</label>
+    <input id="email" value="movil.prueba@example.com">
+    <p style="font-size:13px;color:var(--gris)">La app demo pide su <code>userToken</code> a esta web (<code>POST /api/token</code>), como lo haría con el backend de su banco.</p>
+    <div class="row">
+      <button class="sec" onclick="verToken()">Ver un userToken</button>
+    </div>
+    <div class="fb" id="fb-usuario"></div>
+  </section>
+
+  <section>
+    <h2>Passkey o llave física en el navegador (HU-F1 / C1)</h2>
+    <label>Método</label>
+    <select id="metodo"><option value="PASSKEY">Passkey</option><option value="SECURITY_KEY">Llave física</option></select>
+    <div class="row">
+      <button onclick="habilitar()">Habilitar</button>
+      <button class="sec" onclick="entrar()">Iniciar sesión</button>
+    </div>
+    <p style="font-size:13px;color:var(--gris)">Solo funciona abriendo la web en el dominio que sea el <code>rpId</code> del cliente (<code>testf2b.marindevsolutions.com</code>) y con ese dominio dado de alta en Nok Nok.</p>
+    <div class="fb" id="fb-passkey"></div>
+  </section>
+
+  <section>
+    <h2>Iniciar sesión con el celular (HU-F3 / F4)</h2>
+    <label>Canal</label>
+    <select id="canal"><option value="QR">QR (escanear con la app)</option><option value="PUSH">Push (número de coincidencia)</option></select>
+    <div class="row">
+      <button onclick="loginCelular()">Pedir aprobación</button>
+      <button class="sec" onclick="cancelar()">Cancelar</button>
+    </div>
+    <div id="qr"></div>
+    <div id="numero" class="numero"></div>
+    <div id="reqinfo" style="font-size:13px;color:var(--gris)"></div>
+    <div class="fb" id="fb-celular"></div>
+  </section>
+
+  <section>
+    <h2>Vincular celular por QR (HU-M1 modo A)</h2>
+    <p style="font-size:13px;color:var(--gris)">Solo para clientes con <code>mobile_mode = AUTHENTICATOR</code>; QA-POSTMAN es modo B y responde <code>NN-METHOD</code>.</p>
+    <button onclick="vincular()">Generar QR de vínculo</button>
+    <div class="fb" id="fb-vinculo"></div>
+  </section>
+
+  <section>
+    <h2>Métodos del usuario (HU-C3)</h2>
+    <div class="row">
+      <button onclick="listar()">Listar</button>
+      <button class="peligro" onclick="baja()">Baja del usuario</button>
+    </div>
+    <div id="lista" style="font-size:13px;margin-top:8px"></div>
+    <div class="fb" id="fb-metodos"></div>
+  </section>
+
+  <section class="full">
+    <h2>Eventos y respuestas</h2>
+    <div id="estado" style="margin-bottom:8px"></div>
+    <pre id="log"></pre>
+  </section>
+</main>
+<script>
+let actual = null;      // { kind: 'auth'|'link', id, ticket, nonce }
+let fuente = null;      // EventSource del socket
+const $ = id => document.getElementById(id);
+const email = () => $('email').value.trim();
+
+function log(titulo, datos) {
+  const hora = new Date().toLocaleTimeString();
+  $('log').textContent = `[${hora}] ${titulo}\n${datos ? JSON.stringify(datos, null, 2) : ''}\n\n` + $('log').textContent;
+}
+// Resultado bajo la sección: ok (verde), mal (rojo) o info (gris)
+function fb(sec, html, tipo = 'info') {
+  const el = $('fb-' + sec); if (!el) return;
+  el.className = 'fb ' + (tipo === 'info' ? '' : tipo);
+  el.innerHTML = `<b>${new Date().toLocaleTimeString()}</b> · ${html}`;
+}
+async function api(method, url, body, sec) {
+  const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  log(`${method} ${url} → ${j.status ?? r.status}`, j);
+  if (sec) {
+    if (j.ok) fb(sec, `OK · ${j.status}` + (j.resultCheck ? ` · resultado ${j.resultCheck.valid ? 'válido' : 'INVÁLIDO'} (${j.resultCheck.claims?.event ?? ''})` : ''), 'ok');
+    else fb(sec, `ERROR ${j.status ?? r.status} · <code>${j.body?.code ?? ''}</code> ${j.body?.message ?? (typeof j.body === 'string' ? j.body : '')}`, 'mal');
+  }
+  return j;
+}
+function mostrarResultado(check) {
+  if (!check) return;
+  $('estado').innerHTML = check.valid
+    ? `<span class="ok">Resultado válido</span> · event=${check.claims.event} · method=${check.claims.method} · nonce=${check.claims.nonce ?? '—'}` +
+      (actual?.nonce && check.claims.nonce ? (check.claims.nonce === actual.nonce ? ' <span class="ok">(nonce coincide)</span>' : ' <span class="mal">(nonce distinto)</span>') : '')
+    : `<span class="mal">Resultado inválido</span>: ${check.reason}`;
+}
+function limpiar() {
+  $('qr').innerHTML = ''; $('numero').textContent = ''; $('reqinfo').textContent = ''; $('estado').textContent = '';
+  if (fuente) { fuente.close(); fuente = null; }
+}
+function escuchar(ticket, sec) {
+  fuente = new EventSource('/api/events?ticket=' + encodeURIComponent(ticket));
+  fuente.onmessage = e => {
+    const m = JSON.parse(e.data);
+    log('socket: ' + m.type, m);
+    $('estado').textContent = 'Estado: ' + m.type;
+    if (m.type !== 'closed') {
+      const ok = ['APPROVED', 'LINKED'].includes(m.type), mal = ['REJECTED', 'EXPIRED', 'CANCELED'].includes(m.type);
+      const extra = m.resultCheck ? ` · resultado ${m.resultCheck.valid ? 'válido' : 'INVÁLIDO'}` +
+        (actual?.nonce && m.resultCheck.claims?.nonce ? (m.resultCheck.claims.nonce === actual.nonce ? ' · nonce coincide' : ' · nonce DISTINTO') : '') : '';
+      const nota = m.type === 'PUSH_FAILED' ? ' (QA sin Firebase: usa "¿Eres tú? de la push" en la app con el requestId)' : '';
+      fb(sec, `Socket: <b>${m.type}</b>${extra}${nota}`, ok ? 'ok' : mal ? 'mal' : 'info');
+    }
+    if (m.resultCheck) mostrarResultado(m.resultCheck);
+    if (['APPROVED','LINKED','REJECTED','EXPIRED','CANCELED','closed'].includes(m.type)) { $('qr').innerHTML = ''; }
+    if (m.type === 'closed') { fuente.close(); fuente = null; }
+  };
+}
+function pintarQr(texto) {
+  $('qr').innerHTML = '';
+  new QRCode($('qr'), { text: texto, width: 260, height: 260, correctLevel: QRCode.CorrectLevel.M });
+}
+
+// ── Passkey en el navegador ─────────────────────────────────────────────
+// Las opciones del API son el JSON de WebAuthn (base64url). Se usan los parsers del navegador si existen
+// (PublicKeyCredential.parse*OptionsFromJSON); si no, se convierten a mano.
+const b64uToBuf = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0)).buffer;
+const bufToB64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const mapCreds = list => (list || []).map(c => ({ ...c, id: b64uToBuf(c.id) }));
+
+function creationOptions(o) {
+  if (PublicKeyCredential.parseCreationOptionsFromJSON) return PublicKeyCredential.parseCreationOptionsFromJSON(o);
+  return { ...o, challenge: b64uToBuf(o.challenge), user: { ...o.user, id: b64uToBuf(o.user.id) }, excludeCredentials: mapCreds(o.excludeCredentials) };
+}
+function requestOptions(o) {
+  if (PublicKeyCredential.parseRequestOptionsFromJSON) return PublicKeyCredential.parseRequestOptionsFromJSON(o);
+  return { ...o, challenge: b64uToBuf(o.challenge), allowCredentials: mapCreds(o.allowCredentials) };
+}
+function credentialJson(c) {
+  if (c.toJSON) return c.toJSON();
+  const r = c.response, out = { id: c.id, rawId: bufToB64u(c.rawId), type: c.type, authenticatorAttachment: c.authenticatorAttachment, clientExtensionResults: c.getClientExtensionResults(), response: { clientDataJSON: bufToB64u(r.clientDataJSON) } };
+  if (r.attestationObject) { out.response.attestationObject = bufToB64u(r.attestationObject); out.response.transports = r.getTransports ? r.getTransports() : []; }
+  else { out.response.authenticatorData = bufToB64u(r.authenticatorData); out.response.signature = bufToB64u(r.signature); out.response.userHandle = r.userHandle ? bufToB64u(r.userHandle) : null; }
+  return out;
+}
+
+async function ceremonia(tipo) {
+  limpiar();
+  const registro = tipo === 'register';
+  const opts = await api('POST', `/api/passkey/${tipo}/options`, { email: email(), type: $('metodo').value }, 'passkey');
+  if (!opts.ok) return;
+  actual = { kind: tipo, nonce: opts.nonce };
+  let cred;
+  try {
+    cred = registro
+      ? await navigator.credentials.create({ publicKey: creationOptions(opts.body.options) })
+      : await navigator.credentials.get({ publicKey: requestOptions(opts.body.options) });
+  } catch (e) {
+    log(`navegador: ${e.name}`, { message: e.message, rpId: opts.body.options.rpId ?? opts.body.options.rp?.id, origen: location.origin });
+    $('estado').innerHTML = `<span class="mal">${e.name}</span>: ${e.message}`;
+    fb('passkey', `Navegador: <code>${e.name}</code> ${e.message}`, 'mal');
+    return;
+  }
+  const j = await api('POST', `/api/passkey/${tipo}/verify`, { requestId: opts.body.requestId, credential: credentialJson(cred) }, 'passkey');
+  mostrarResultado(j.resultCheck);
+}
+const habilitar = () => ceremonia('register');
+const entrar = () => ceremonia('login');
+
+async function verToken() {
+  const r = await fetch('/api/token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email() }) });
+  const j = await r.json().catch(() => ({}));
+  log('userToken (POST /api/token) → ' + r.status, j);
+  fb('usuario', r.ok ? `OK · userToken de 4 min para ${email()} (en el registro de abajo)` : `ERROR ${r.status} · ${j.message ?? ''}`, r.ok ? 'ok' : 'mal');
+}
+async function loginCelular() {
+  limpiar();
+  const j = await api('POST', '/api/login-device', { email: email(), channel: $('canal').value }, 'celular');
+  if (!j.ok) return;
+  actual = { kind: 'auth', id: j.body.requestId, ticket: j.body.ticket, nonce: j.nonce };
+  if (j.body.qr) pintarQr(j.body.qr);
+  if (j.body.matchNumber != null) $('numero').textContent = j.body.matchNumber;
+  $('reqinfo').innerHTML = `requestId <code>${j.body.requestId}</code> · vence en ${j.body.expiresIn} s` +
+    ($('canal').value === 'PUSH' ? '<br>Sin Firebase en QA: en la app usa "Simular push" con este requestId.' : '');
+  escuchar(j.body.ticket, 'celular');
+}
+async function vincular() {
+  limpiar();
+  const j = await api('POST', '/api/link', { email: email() }, 'vinculo');
+  if (!j.ok) return;
+  actual = { kind: 'link', id: j.body.linkId, ticket: j.body.ticket };
+  pintarQr(j.body.qr);
+  $('reqinfo').innerHTML = `linkId <code>${j.body.linkId}</code> · vence en ${j.body.expiresIn} s`;
+  escuchar(j.body.ticket, 'vinculo');
+}
+async function cancelar() {
+  if (!actual) return;
+  await api('POST', '/api/cancel', actual, actual.kind === 'link' ? 'vinculo' : 'celular');
+}
+async function listar() {
+  const j = await api('GET', '/api/credentials?email=' + encodeURIComponent(email()), null, 'metodos');
+  const items = j.body?.credentials ?? [];
+  $('lista').innerHTML = items.length ? items.map(c =>
+    `<div>${c.method} · ${c.name} · ${c.createdAt?.slice(0,16) ?? ''} <button class="sec" style="margin:2px" onclick="quitar('${c.id}')">Quitar</button></div>`).join('')
+    : 'Sin métodos';
+}
+async function quitar(id) {
+  const j = await api('DELETE', `/api/credentials/${id}?email=` + encodeURIComponent(email()), null, 'metodos');
+  mostrarResultado(j.resultCheck); listar();
+}
+async function baja() {
+  if (!confirm('¿Dar de baja al usuario ' + email() + '?')) return;
+  const j = await api('DELETE', '/api/user?email=' + encodeURIComponent(email()), null, 'metodos');
+  mostrarResultado(j.resultCheck);
+}
+fetch('/api/config').then(r => r.json()).then(c => {
+  $('cfg').innerHTML = `API ${c.api} · cliente ${c.clientId.slice(0,8)}… · origen ${c.origin} · llave del cliente: ` +
+    (c.hasKey ? 'OK' : `<b>FALTA</b> (${c.keyFile})`);
+});
+</script>
+</body>
+</html>

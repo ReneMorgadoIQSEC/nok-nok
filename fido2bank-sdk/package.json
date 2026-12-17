@@ -1,0 +1,29 @@
+{
+  "name": "fido2bank",
+  "version": "0.1.0",
+  "description": "SDK web para habilitar e iniciar sesión con passkey, llave física o celular.",
+  "type": "module",
+  "main": "./dist/fido2bank.mjs",
+  "module": "./dist/fido2bank.mjs",
+  "browser": "./dist/fido2bank.js",
+  "types": "./dist/fido2bank.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/fido2bank.d.ts",
+      "import": "./dist/fido2bank.mjs",
+      "default": "./dist/fido2bank.mjs"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/build.mjs && node --test test/fido2bank.test.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  },
+  "sideEffects": true
+}

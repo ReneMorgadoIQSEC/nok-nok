@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>comparativa_noknok_ironchip.md</title>
+<meta http-equiv="Content-type" content="text/html;charset=UTF-8">
+
+<style>
+/* https://github.com/microsoft/vscode/blob/master/extensions/markdown-language-features/media/markdown.css */
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+body {
+	font-family: var(--vscode-markdown-font-family, -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", "Ubuntu", "Droid Sans", sans-serif);
+	font-size: var(--vscode-markdown-font-size, 14px);
+	padding: 0 26px;
+	line-height: var(--vscode-markdown-line-height, 22px);
+	word-wrap: break-word;
+}
+
+#code-csp-warning {
+	position: fixed;
+	top: 0;
+	right: 0;
+	color: white;
+	margin: 16px;
+	text-align: center;
+	font-size: 12px;
+	font-family: sans-serif;
+	background-color:#444444;
+	cursor: pointer;
+	padding: 6px;
+	box-shadow: 1px 1px 1px rgba(0,0,0,.25);
+}
+
+#code-csp-warning:hover {
+	text-decoration: none;
+	background-color:#007acc;
+	box-shadow: 2px 2px 2px rgba(0,0,0,.25);
+}
+
+body.scrollBeyondLastLine {
+	margin-bottom: calc(100vh - 22px);
+}
+
+body.showEditorSelection .code-line {
+	position: relative;
+}
+
+body.showEditorSelection .code-active-line:before,
+body.showEditorSelection .code-line:hover:before {
+	content: "";
+	display: block;
+	position: absolute;
+	top: 0;
+	left: -12px;
+	height: 100%;
+}
+
+body.showEditorSelection li.code-active-line:before,
+body.showEditorSelection li.code-line:hover:before {
+	left: -30px;
+}
+
+.vscode-light.showEditorSelection .code-active-line:before {
+	border-left: 3px solid rgba(0, 0, 0, 0.15);
+}
+
+.vscode-light.showEditorSelection .code-line:hover:before {
+	border-left: 3px solid rgba(0, 0, 0, 0.40);
+}
+
+.vscode-light.showEditorSelection .code-line .code-line:hover:before {
+	border-left: none;
+}
+
+.vscode-dark.showEditorSelection .code-active-line:before {
+	border-left: 3px solid rgba(255, 255, 255, 0.4);
+}
+
+.vscode-dark.showEditorSelection .code-line:hover:before {
+	border-left: 3px solid rgba(255, 255, 255, 0.60);
+}
+
+.vscode-dark.showEditorSelection .code-line .code-line:hover:before {
+	border-left: none;
+}
+
+.vscode-high-contrast.showEditorSelection .code-active-line:before {
+	border-left: 3px solid rgba(255, 160, 0, 0.7);
+}
+
+.vscode-high-contrast.showEditorSelection .code-line:hover:before {
+	border-left: 3px solid rgba(255, 160, 0, 1);
+}
+
+.vscode-high-contrast.showEditorSelection .code-line .code-line:hover:before {
+	border-left: none;
+}
+
+img {
+	max-width: 100%;
+	max-height: 100%;
+}
+
+a {
+	text-decoration: none;
+}
+
+a:hover {
+	text-decoration: underline;
+}
+
+a:focus,
+input:focus,
+select:focus,
+textarea:focus {
+	outline: 1px solid -webkit-focus-ring-color;
+	outline-offset: -1px;
+}
+
+hr {
+	border: 0;
+	height: 2px;
+	border-bottom: 2px solid;
+}
+
+h1 {
+	padding-bottom: 0.3em;
+	line-height: 1.2;
+	border-bottom-width: 1px;
+	border-bottom-style: solid;
+}
+
+h1, h2, h3 {
+	font-weight: normal;
+}
+
+table {
+	border-collapse: collapse;
+}
+
+table > thead > tr > th {
+	text-align: left;
+	border-bottom: 1px solid;
+}
+
+table > thead > tr > th,
+table > thead > tr > td,
+table > tbody > tr > th,
+table > tbody > tr > td {
+	padding: 5px 10px;
+}
+
+table > tbody > tr + tr > td {
+	border-top: 1px solid;
+}
+
+blockquote {
+	margin: 0 7px 0 5px;
+	padding: 0 16px 0 10px;
+	border-left-width: 5px;
+	border-left-style: solid;
+}
+
+code {
+	font-family: Menlo, Monaco, Consolas, "Droid Sans Mono", "Courier New", monospace, "Droid Sans Fallback";
+	font-size: 1em;
+	line-height: 1.357em;
+}
+
+body.wordWrap pre {
+	white-space: pre-wrap;
+}
+
+pre:not(.hljs),
+pre.hljs code > div {
+	padding: 16px;
+	border-radius: 3px;
+	overflow: auto;
+}
+
+pre code {
+	color: var(--vscode-editor-foreground);
+	tab-size: 4;
+}
+
+/** Theming */
+
+.vscode-light pre {
+	background-color: rgba(220, 220, 220, 0.4);
+}
+
+.vscode-dark pre {
+	background-color: rgba(10, 10, 10, 0.4);
+}
+
+.vscode-high-contrast pre {
+	background-color: rgb(0, 0, 0);
+}
+
+.vscode-high-contrast h1 {
+	border-color: rgb(0, 0, 0);
+}
+
+.vscode-light table > thead > tr > th {
+	border-color: rgba(0, 0, 0, 0.69);
+}
+
+.vscode-dark table > thead > tr > th {
+	border-color: rgba(255, 255, 255, 0.69);
+}
+
+.vscode-light h1,
+.vscode-light hr,
+.vscode-light table > tbody > tr + tr > td {
+	border-color: rgba(0, 0, 0, 0.18);
+}
+
+.vscode-dark h1,
+.vscode-dark hr,
+.vscode-dark table > tbody > tr + tr > td {
+	border-color: rgba(255, 255, 255, 0.18);
+}
+
+</style>
+
+<style>
+/* Tomorrow Theme */
+/* http://jmblog.github.com/color-themes-for-google-code-highlightjs */
+/* Original theme - https://github.com/chriskempson/tomorrow-theme */
+
+/* Tomorrow Comment */
+.hljs-comment,
+.hljs-quote {
+	color: #8e908c;
+}
+
+/* Tomorrow Red */
+.hljs-variable,
+.hljs-template-variable,
+.hljs-tag,
+.hljs-name,
+.hljs-selector-id,
+.hljs-selector-class,
+.hljs-regexp,
+.hljs-deletion {
+	color: #c82829;
+}
+
+/* Tomorrow Orange */
+.hljs-number,
+.hljs-built_in,
+.hljs-builtin-name,
+.hljs-literal,
+.hljs-type,
+.hljs-params,
+.hljs-meta,
+.hljs-link {
+	color: #f5871f;
+}
+
+/* Tomorrow Yellow */
+.hljs-attribute {
+	color: #eab700;
+}
+
+/* Tomorrow Green */
+.hljs-string,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-addition {
+	color: #718c00;
+}
+
+/* Tomorrow Blue */
+.hljs-title,
+.hljs-section {
+	color: #4271ae;
+}
+
+/* Tomorrow Purple */
+.hljs-keyword,
+.hljs-selector-tag {
+	color: #8959a8;
+}
+
+.hljs {
+	display: block;
+	overflow-x: auto;
+	color: #4d4d4c;
+	padding: 0.5em;
+}
+
+.hljs-emphasis {
+	font-style: italic;
+}
+
+.hljs-strong {
+	font-weight: bold;
+}
+</style>
+
+<style>
+/*
+ * Markdown PDF CSS
+ */
+
+ body {
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", "Ubuntu", "Droid Sans", sans-serif, "Meiryo";
+	padding: 0 12px;
+}
+
+pre {
+	background-color: #f8f8f8;
+	border: 1px solid #cccccc;
+	border-radius: 3px;
+	overflow-x: auto;
+	white-space: pre-wrap;
+	overflow-wrap: break-word;
+}
+
+pre:not(.hljs) {
+	padding: 23px;
+	line-height: 19px;
+}
+
+blockquote {
+	background: rgba(127, 127, 127, 0.1);
+	border-color: rgba(0, 122, 204, 0.5);
+}
+
+.emoji {
+	height: 1.4em;
+}
+
+code {
+	font-size: 14px;
+	line-height: 19px;
+}
+
+/* for inline code */
+:not(pre):not(.hljs) > code {
+	color: #C9AE75; /* Change the old color so it seems less like an error */
+	font-size: inherit;
+}
+
+/* Page Break : use <div class="page"/> or <div class="page"></div> to insert page break
+-------------------------------------------------------- */
+.page {
+	page-break-after: always;
+}
+
+</style>
+
+<script src="https://unpkg.com/mermaid/dist/mermaid.min.js"></script>
+</head>
+<body>
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: document.body.classList.contains('vscode-dark') || document.body.classList.contains('vscode-high-contrast')
+          ? 'dark'
+          : 'default'
+    });
+  </script>
+<h1 id="nok-nok-iqsec-vs-ironchip">Nok Nok (IQsec) vs Ironchip</h1>
+<p>Actualizado: 24 nov 2026. Fuentes:</p>
+<ul>
+<li>Sesión del 23 nov (<code>sesion_ironchip_2026-11-23.md</code>).</li>
+<li>Sitio y documentación de Ironchip: <a href="https://www.ironchip.com">ironchip.com</a>, <a href="https://www.ironchip.com/identidad">ironchip.com/identidad</a> y <a href="https://docs.ironchip.com">docs.ironchip.com</a>.</li>
+<li>Repos y requerimientos de Nok Nok.</li>
+</ul>
+<p><strong>Conclusión:</strong> Nok Nok es el producto propio de IQsec, inspirado en Nok Nok Labs; Ironchip no compite en el mismo terreno.</p>
+<ul>
+<li><strong>Nok Nok</strong> es un <strong>SDK de autenticación con passkeys para insertar en apps de cliente</strong>. Incluye login web por QR firmado desde el móvil.</li>
+<li><strong>Ironchip</strong> es una <strong>plataforma de acceso para empleados</strong>: SSO, Windows y macOS, VPN, PAM e ITDR. Los usuarios se autentican con <strong>la app oficial de Ironchip</strong>.</li>
+<li><strong>Ironchip no ofrece un SDK</strong> para meter su autenticación en una app propia. Su SDK móvil es del producto de detección de fraude y solo devuelve un nivel de riesgo.</li>
+</ul>
+<p>Por eso Ironchip no puede reemplazar a Nok Nok. Donde sí puede servir es como fuente de señales de riesgo y ubicación.</p>
+<h2 id="1-lo-dicho-en-la-sesión-vs-lo-publicado-por-ironchip">1. Lo dicho en la sesión vs lo publicado por Ironchip</h2>
+<table>
+<thead>
+<tr>
+<th>Tema</th>
+<th>Dicho en la sesión</th>
+<th>Sitio y documentación</th>
+<th>Estado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Protocolos</td>
+<td>SAML, OIDC, RADIUS</td>
+<td>Además: TACACS+, proxy LDAP, API HTTP, SCIM, ADFS</td>
+<td>Confirmado (más amplio)</td>
+</tr>
+<tr>
+<td>Agente de AD on-prem</td>
+<td>&quot;D-Connect&quot;</td>
+<td>Se llama <strong>AD Connect</strong>. Entra ID se sincroniza por SCIM y también hay Google Cloud Identity</td>
+<td>Corregir el nombre</td>
+</tr>
+<tr>
+<td>Niveles de Safe Zone</td>
+<td>Strict = radio + GPS + IP · Standard = GPS + IP · Lite = IP</td>
+<td>Strict = localización precisa (por defecto) · <strong>Standard = solo señales electromagnéticas</strong> · <strong>Lenient</strong> = IP</td>
+<td><strong>Contradice</strong> en Standard; el nivel se llama Lenient, no Lite</td>
+</tr>
+<tr>
+<td>Ubicación</td>
+<td>Por ondas de radio</td>
+<td>Firma anónima del entorno (wifi, GSM/LTE, Bluetooth, IP, SIM) ligada a la llave del dispositivo; <strong>no guarda coordenadas</strong></td>
+<td>Confirmado</td>
+</tr>
+<tr>
+<td>Zona personal de unos 30 m</td>
+<td>Sí</td>
+<td>No encontrado</td>
+<td>Sin confirmar</td>
+</tr>
+<tr>
+<td>OTP dentro de la app</td>
+<td>Bóveda de OTP</td>
+<td>TOTP (RFC 6238) por QR o URL</td>
+<td>Confirmado</td>
+</tr>
+<tr>
+<td>MagicLink</td>
+<td>Sí</td>
+<td>Sí, junto con SMS y correo</td>
+<td>Confirmado</td>
+</tr>
+<tr>
+<td>PAM</td>
+<td>Licencia aparte</td>
+<td>Incluido en el plan <strong>Premium</strong></td>
+<td><strong>Matiz</strong>: es &quot;aparte&quot; solo si se compra Basic o Enterprise</td>
+</tr>
+<tr>
+<td>Phishing Shield</td>
+<td>Licencia aparte</td>
+<td>Incluido en <strong>Premium</strong>, con consola de licencias propia. <strong>Solo navegadores Chromium</strong></td>
+<td><strong>Matiz</strong>, y una limitación nueva</td>
+</tr>
+<tr>
+<td>ITDR</td>
+<td>Apagado en el tenant nuevo</td>
+<td>Solo en <strong>Premium</strong>. Con Basic la consola dice &quot;Your license doesn't provide ITDR&quot;</td>
+<td>Explica por qué venía apagado</td>
+</tr>
+<tr>
+<td>Señales del ITDR</td>
+<td>Root, emulación, clonación, malware, VPN, proxy, Tor, tethering, llamada en curso</td>
+<td>Root/jailbreak, emulador, depurador, malware, VPN, Tor, proxy, hosting, llamada en curso, <strong>GPS falsificado, distancia entre navegador y teléfono</strong>, dispositivo o ubicación nuevos</td>
+<td>Confirmado, salvo <strong>clonación</strong> y <strong>tethering</strong>, que no aparecen</td>
+</tr>
+<tr>
+<td>Reglas por defecto</td>
+<td>Editables</td>
+<td>Tor = 100 Deny · VPN/proxy = 10 Deny · llamada = 50 · root = 100 · GPS falso = Deny. Gana el riesgo más alto, no la suma. Recomiendan 2 semanas en modo &quot;solo alerta&quot;</td>
+<td>Confirmado; sirve para los casos de prueba</td>
+</tr>
+<tr>
+<td>Logs al SIEM</td>
+<td>Sí</td>
+<td>HTTPS/JSON → rsyslog → QRadar, Splunk o Sentinel. Solo planes Enterprise y Premium</td>
+<td>Confirmado</td>
+</tr>
+<tr>
+<td>API keys</td>
+<td>No se pueden recuperar</td>
+<td>&quot;No se vuelve a mostrar&quot;</td>
+<td>Confirmado</td>
+</tr>
+<tr>
+<td>Office 365</td>
+<td>Pide Entra ID P1</td>
+<td>P1/P2 para la sincronización SCIM y para Entra como MFA externo. La vía por ADFS no lo pide</td>
+<td>Confirmado con matiz</td>
+</tr>
+<tr>
+<td>macOS</td>
+<td>Problemas de firma de Apple en Tahoe</td>
+<td>Hay logon de macOS con módulo PAM (v1.0.0, mayo 2025) para login, sudo y SSH. Advierten que <strong>mal configurado puede bloquear el equipo</strong>. App de escritorio v1.1.0</td>
+<td>Existe, pero es reciente y delicado</td>
+</tr>
+<tr>
+<td>Phishing Shield: log cuando el usuario ignora el aviso</td>
+<td>&quot;Diría que sí&quot;</td>
+<td>No encontrado</td>
+<td><strong>Pendiente</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Planes de Ironchip</strong> (licencia por usuario nombrado, sin precios públicos). Cada plan incluye al anterior:</p>
+<ul>
+<li><strong>Basic:</strong> app con ubicación, SMS, correo, MagicLink, OTP, FIDO2/passkeys, SSO por OIDC/SAML, logon de Windows, macOS y Linux, lista de IP permitidas y marca blanca.</li>
+<li><strong>Enterprise:</strong> añade reconocimiento facial, USB, RFID, Safe Zones, app de escritorio, RADIUS/LDAP/ADFS, API HTTP, SCIM/AD Connect y envío al SIEM.</li>
+<li><strong>Premium:</strong> añade ITDR, editor de reglas, Phishing Shield, PAM y soporte 24/7.</li>
+</ul>
+<p>Lo que se vio en el tenant (Safe Zones, ITDR) corresponde a Premium. Hay que preguntar qué plan cotizan.</p>
+<p><strong>Certificaciones de Ironchip:</strong> CPSTIC del CCN nivel Alto, ENS Alta, ISO 27001 e ISO 27701. Dicen alinearse con PSD2, DORA y NIS2. <strong>No encontré certificación de la FIDO Alliance.</strong></p>
+<p><strong>Clientes publicados:</strong> Santander, Ibercaja, Abanca, Gobierno Vasco, entre otros. Ninguno en México o LATAM.</p>
+<h2 id="2-nok-nok-iqsec-frente-a-ironchip">2. Nok Nok (IQsec) frente a Ironchip</h2>
+<p>Estado de Nok Nok según el plan de trabajo (29 oct), la épica EP-001 y el servidor <code>Web/nok-nok</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Capacidad</th>
+<th>Nok Nok: hoy</th>
+<th>Nok Nok: planeado</th>
+<th>Ironchip</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Para quién es</td>
+<td>Clientes de una app (CIAM)</td>
+<td>Igual, entregado como SDK (AAR + framework iOS)</td>
+<td>Empleados (workforce)</td>
+</tr>
+<tr>
+<td>Passkeys / FIDO2</td>
+<td>Sí (librería Fido2 de .NET, Credential Manager y AuthenticationServices)</td>
+<td>—</td>
+<td>Sí (passkeys y llaves FIDO2), sin certificación FIDO publicada</td>
+</tr>
+<tr>
+<td>Login web desde el móvil</td>
+<td>Login con correo y luego passkey o contraseña</td>
+<td><strong>QR dinámico firmado con la passkey</strong> y aviso por WebSocket (diagramas 01 y 02)</td>
+<td>Push a la app de Ironchip con aprobación y ubicación</td>
+</tr>
+<tr>
+<td>Enlace de dispositivo</td>
+<td>—</td>
+<td>QR firmado por el servidor y challenge cifrado (diagrama 03)</td>
+<td>Invitación por correo, QR y la app</td>
+</tr>
+<tr>
+<td>Insertarlo en la app propia</td>
+<td><strong>Sí, es el objetivo</strong></td>
+<td>SDK documentado</td>
+<td><strong>No</strong>: hay que usar la app de Ironchip (o una versión con tu marca, pedida a soporte)</td>
+</tr>
+<tr>
+<td>Verificar identidad al dar de alta</td>
+<td><strong>Prueba de vida</strong> (antispoofing Fielnet) y OTP por SMS o correo</td>
+<td>Recuperación de cuenta por OTP</td>
+<td>Reconocimiento facial (Enterprise), sin prueba de vida documentada</td>
+</tr>
+<tr>
+<td>Ubicación como control</td>
+<td>La app la captura, pero <strong>ningún WS la recibe</strong></td>
+<td>No definido</td>
+<td>Safe Zones por firma radioeléctrica, el diferenciador principal</td>
+</tr>
+<tr>
+<td>Riesgo del dispositivo</td>
+<td>No</td>
+<td>No definido</td>
+<td>ITDR: root, emulador, malware, VPN, Tor, llamada en curso, GPS falso</td>
+</tr>
+<tr>
+<td>Políticas y reglas</td>
+<td>No</td>
+<td>No</td>
+<td>Por dispositivo, zona, contraseña, aprobación y reglas de riesgo</td>
+</tr>
+<tr>
+<td>Consola de administración</td>
+<td>No</td>
+<td>No</td>
+<td>Sí, con permisos por rol y lista de IP permitidas</td>
+</tr>
+<tr>
+<td>Directorio</td>
+<td>Base de datos propia</td>
+<td>—</td>
+<td>AD Connect, SCIM (Entra), Google, CSV</td>
+</tr>
+<tr>
+<td>SSO y protocolos</td>
+<td>JWT propio</td>
+<td>—</td>
+<td>OIDC, SAML, RADIUS, TACACS+, LDAP, API HTTP</td>
+</tr>
+<tr>
+<td>Logon de Windows, macOS o Linux</td>
+<td>No</td>
+<td>No</td>
+<td>Sí</td>
+</tr>
+<tr>
+<td>Logs y SIEM</td>
+<td>Logs de credenciales en la app</td>
+<td>—</td>
+<td>Logs, métricas y envío al SIEM</td>
+</tr>
+<tr>
+<td>Despliegue</td>
+<td>Servidor propio (.NET 8 en Docker)</td>
+<td>—</td>
+<td>Nube, on-prem o híbrido</td>
+</tr>
+</tbody>
+</table>
+<h2 id="3-nok-nok-labs-referencia-vs-nok-nok-iqsec-vs-ironchip">3. Nok Nok Labs (referencia) vs Nok Nok IQsec vs Ironchip</h2>
+<p>IQsec está construyendo un producto propio inspirado en Nok Nok Labs. Esta tabla mide qué tan cerca está de esa referencia y qué agrega Ironchip.</p>
+<p>Fuentes de Nok Nok Labs:</p>
+<ul>
+<li>Ficha en la FIDO Alliance: <a href="https://fidoalliance.org/company/noknok">fidoalliance.org/company/noknok</a>.</li>
+<li>Página del sucesor en OneSpan: <a href="https://www.onespan.com/cybersecurity/products/digipassone-authenticate">DigipassONE Authenticate</a>.</li>
+<li>Notas de prensa en biometricupdate.com (2019 y 2022).</li>
+<li>noknok.com ya redirige a OneSpan.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Capacidad</th>
+<th>Nok Nok Labs (S3 Suite / DigipassONE)</th>
+<th>Nok Nok IQsec</th>
+<th>Ironchip</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Servidor FIDO</td>
+<td>Certificado en UAF, U2F y FIDO2</td>
+<td>FIDO2 con la librería Fido2 de .NET, <strong>sin certificar</strong></td>
+<td>FIDO2/passkeys, sin certificación publicada</td>
+</tr>
+<tr>
+<td>SDK para apps propias</td>
+<td>iOS, Android, web, wearables e IoT</td>
+<td>KMP (AAR + framework iOS), en desarrollo</td>
+<td>No; solo SDK de señales de fraude</td>
+</tr>
+<tr>
+<td>Passkeys sincronizadas y ligadas al dispositivo</td>
+<td>Ambas</td>
+<td>Passkey de la plataforma (Credential Manager y AuthenticationServices)</td>
+<td>Sí</td>
+</tr>
+<tr>
+<td>Login cross-device por QR</td>
+<td>Sí (en OneSpan)</td>
+<td>Planeado (diagramas 01 y 02)</td>
+<td>Push a su app</td>
+</tr>
+<tr>
+<td>Confirmar o firmar transacciones (PSD2-SCA)</td>
+<td><strong>Sí</strong></td>
+<td>No</td>
+<td>No documentado</td>
+</tr>
+<tr>
+<td>Motor de reglas adaptativo</td>
+<td>Sí: ubicación, salud del dispositivo y red</td>
+<td>No</td>
+<td>Sí (ITDR, en Premium)</td>
+</tr>
+<tr>
+<td>Detección de anomalías con ML</td>
+<td>Smart Sense</td>
+<td>No</td>
+<td>Rango de riesgo por reglas</td>
+</tr>
+<tr>
+<td>Root/jailbreak y app shielding</td>
+<td>Con OneSpan (RASP)</td>
+<td>No</td>
+<td>Root, emulador, depurador, malware</td>
+</tr>
+<tr>
+<td>Analítica y KPIs</td>
+<td>Smart Analytics</td>
+<td>No</td>
+<td>Métricas y logs, envío al SIEM</td>
+</tr>
+<tr>
+<td>Alta con prueba de vida</td>
+<td>No documentado</td>
+<td><strong>Sí</strong> (antispoofing Fielnet), un diferenciador</td>
+<td>Reconocimiento facial</td>
+</tr>
+<tr>
+<td>HSM y bóveda de llaves</td>
+<td>Sí</td>
+<td>Planeado (Key Vault o HSM para la llave del enlace)</td>
+<td>No documentado</td>
+</tr>
+<tr>
+<td>Integración con IdP</td>
+<td>OIDC y federación</td>
+<td>JWT propio</td>
+<td>OIDC, SAML, RADIUS, LDAP</td>
+</tr>
+<tr>
+<td>Despliegue</td>
+<td>Nube, on-prem e híbrido</td>
+<td>Docker propio</td>
+<td>Nube, on-prem e híbrido</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Brechas de Nok Nok IQsec frente a la referencia, en orden de impacto:</strong></p>
+<ol>
+<li><strong>Motor de riesgo y políticas.</strong> Hoy la ubicación ni siquiera llega al servidor.</li>
+<li><strong>Firma de transacciones</strong> con la passkey, clave para banca y fintech.</li>
+<li><strong>Detección de root, jailbreak o emulador</strong> en el SDK.</li>
+<li><strong>Exponer OIDC</strong> para conectarse con los IdP de los clientes.</li>
+<li><strong>Consola y analítica:</strong> credenciales por usuario, revocación y métricas.</li>
+<li><strong>Certificación FIDO del servidor</strong>, a largo plazo, si se va a vender como producto.</li>
+</ol>
+<p><strong>Ventaja propia:</strong> la prueba de vida y la validación de identidad en el alta (INE, antispoofing). Ni Nok Nok Labs ni Ironchip la documentan, y es el terreno de IQsec.</p>
+<h2 id="4-qué-pasó-con-nok-nok-labs-onespan-y-qué-implica-para-el-proyecto">4. Qué pasó con Nok Nok Labs (OneSpan) y qué implica para el proyecto</h2>
+<p>Las demos de Nok Nok que usábamos de referencia ya no funcionan: <strong>OneSpan compró Nok Nok Labs</strong> y retiró la marca. La tecnología sigue a la venta con el nombre <strong>Digipass S3</strong>. La marca &quot;NOK NOK&quot; sigue registrada en EE.UU. Revisado el 26 nov 2026.</p>
+<h3 id="adquisición">Adquisición</h3>
+<ul>
+<li><strong>Fechas:</strong> el cierre fue el 4 jun 2025 y el anuncio el 5 jun 2025 (<a href="https://www.onespan.com/node/134226">comunicado</a>).</li>
+<li><strong>Precio provisional: US$18.4M</strong>, de los cuales US$13.9M fueron en efectivo y US$2.7M quedaron retenidos 18 meses (<a href="https://www.sec.gov/Archives/edgar/data/1044777/000104477725000034/ospn-20250930.htm">10-Q 3T2025</a>). Hay otra cifra de US$19.2M que no verifiqué.</li>
+<li><strong>Lo que dijo OneSpan:</strong> que integrará FIDO a toda su plataforma &quot;into a unified portfolio&quot;. Su <a href="https://www.sec.gov/Archives/edgar/data/1044777/000104477726000008/ospn-20251231.htm">10-K 2025</a> describe al S3 como &quot;a leading FIDO software product&quot; y conserva la línea de patentes de Nok Nok.</li>
+</ul>
+<h3 id="qué-conserva-onespan-de-nok-nok">Qué conserva OneSpan de Nok Nok</h3>
+<table>
+<thead>
+<tr>
+<th>Lo que era de Nok Nok</th>
+<th>Situación hoy</th>
+<th>Fuente</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Nok Nok S3 Authentication Suite</td>
+<td><strong>Se sigue vendiendo</strong> como <em>Digipass S3 Authentication Software</em>: v9.3 (jul 2025), v9.4 (ene 2026) y v9.5 (abr 2026). Soporte hasta abr 2029, sin aviso de fin de venta</td>
+<td><a href="https://www.onespan.com/support/security/product-life-cycle">Ciclo de vida</a></td>
+</tr>
+<tr>
+<td>Nok Nok Authentication Cloud</td>
+<td>Ahora es <em>Digipass S3 Cloud</em></td>
+<td><a href="https://www.onespan.com/sites/default/files/2026-06/OneSpan-Datasheet-S3-Authentication-Software-v95.pdf">Datasheet S3 v9.5</a></td>
+</tr>
+<tr>
+<td>Marca &quot;Nok Nok&quot;</td>
+<td><strong>Retirada</strong> del uso comercial; solo aparece entre paréntesis en documentos de soporte y financieros. Sus marcas actuales son OneSpan, Digipass y Cronto</td>
+<td>Datasheet, 10-K</td>
+</tr>
+<tr>
+<td>noknok.com y /developers</td>
+<td>Redirigen con un 301 a onespan.com/security</td>
+<td>Verificado con curl</td>
+</tr>
+<tr>
+<td>demo.noknok.com y developers.noknok.com</td>
+<td><strong>Ya no responden</strong></td>
+<td>Verificado</td>
+</tr>
+<tr>
+<td>SDKs y apps de ejemplo</td>
+<td>Sin descargas públicas; probablemente solo por el portal de clientes de OneSpan</td>
+<td>Inferencia</td>
+</tr>
+<tr>
+<td>GitHub <a href="https://github.com/noknoklabs">noknoklabs</a></td>
+<td>2 repos sin archivar, inactivos desde feb 2024 (un nodo para ForgeRock y un fork)</td>
+<td>API de GitHub</td>
+</tr>
+<tr>
+<td>Nueva plataforma</td>
+<td><strong>DigipassONE</strong> (lanzada el 22 jul 2026) junta OTP, FIDO2, Digipass y Cronto. El nombre S3 no aparece</td>
+<td><a href="https://siliconangle.com/2026/07/22/onespan-debuts-digipassone-platform-modernize-bank-authentication/">SiliconANGLE</a></td>
+</tr>
+</tbody>
+</table>
+<p><em>Inferencia sin confirmar:</em> DigipassONE Authenticate usaría el motor de S3. Tiene las mismas funciones, pero ninguna fuente lo dice.</p>
+<h3 id="qué-ofrece-hoy-digipass-s3-v95-la-nueva-referencia-funcional">Qué ofrece hoy Digipass S3 v9.5 (la nueva referencia funcional)</h3>
+<ul>
+<li><strong>Componentes:</strong> S3 Server, Mobile SDK (Android 5+, iOS 14+, Wear y watchOS) y Web SDK con widgets de inicio de sesión, aprobación de transacción, alta y credenciales.</li>
+<li><strong>Protocolos:</strong> FIDO UAF, U2F y FIDO2/WebAuthn; passkeys sincronizadas y ligadas al dispositivo; Conditional UI; attestation y MDS.</li>
+<li><strong>Cross-device y pagos:</strong> QR, push y &quot;app-less&quot;; Secure Payment Confirmation y PSD2-SCA; OTP por SMS y correo.</li>
+<li><strong>Riesgo:</strong> reglas adaptativas con salud del dispositivo, IP, velocidad, Wi-Fi, llamada en curso y fraude amistoso. Se conecta a motores de riesgo y biometría conductual de terceros.</li>
+<li><strong>Integraciones:</strong> Keycloak, ForgeRock, Azure AD B2C y PingFederate.</li>
+<li><strong>Despliegue:</strong> Docker/Kubernetes y multi-tenant, en la nube o on-prem. Hay versión FedRAMP High.</li>
+<li><strong>Prueba:</strong> <a href="https://www.onespan.com/cybersecurity/try-passkeys">try-passkeys</a> ofrece <strong>60 días de DigipassONE Authenticate</strong> llenando un formulario (no es una demo abierta). Muestra cómo crear una passkey, iniciar sesión y aprobar un pago con QR desde el móvil. Puede sustituir a las demos de Nok Nok que ya no funcionan.</li>
+</ul>
+
+</body>
+</html>

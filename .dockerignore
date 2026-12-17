@@ -1,0 +1,8 @@
+.git
+node_modules
+fido2bank-sdk/node_modules
+apps
+definicion
+certs
+.env
+**/.DS_Store

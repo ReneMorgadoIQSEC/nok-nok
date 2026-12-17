@@ -1,0 +1,14 @@
+' Estilo común de los diagramas de Nok Nok
+' Verde  = se reutiliza del prototipo (se porta o se ajusta)
+' Azul   = nuevo, hay que construirlo
+' Gris   = del tercero (cliente) o externo
+skinparam defaultFontName "Helvetica"
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam ArrowColor #444444
+skinparam sequenceMessageAlign left
+skinparam noteBackgroundColor #FFF8DC
+skinparam noteBorderColor #C9B458
+!define C_NUEVO #D6E9FF
+!define C_REUSA #DFF5E1
+!define C_TERCERO #EEEEEE

@@ -1,0 +1,64 @@
+@startuml 03_enlace_dispositivo
+title Nok Nok - Enlace de dispositivo móvil por QR (según backend implementado, nov-2026)
+autonumber
+
+actor "Usuario" as U
+participant "Portal Web\n(Angular)" as W
+participant "API Nok Nok\n(.NET 8, :8013)" as S
+participant "DeviceLinkSocket\n(.NET 8, :8016)" as WS
+participant "App Nok Nok\n(KMP)" as A
+participant "Firebase (FCM)" as P
+
+note over U, P
+  El servidor tiene dos pares de llaves P-256: firma (ECDSA) y cifrado (ECIES).
+  QR = {"v":1, sid, ch, exp, sig}; sig = ECDSA sobre "v1|qr|{sid}|{ch}|{exp}".
+  Vigencia del QR: 120 s, de un solo uso. La valida el backend.
+  La app solo genera una llave efímera por envío para el cifrado (ECIES).
+  Detalle de formatos: tareas de Asana del backend (Eduardo Hernández).
+end note
+
+== Generación del QR (web) ==
+U -> W : Inicia sesión
+U -> W : "Dispositivos" > "Enlazar nuevo dispositivo"
+W -> S : POST /DeviceLink/LinkQr {identityId}
+S -> S : Genera ch (32 bytes) y exp, firma el QR\n(device_link_session = PENDING;\nun QR nuevo cancela el anterior)
+S --> W : {sessionId, expiresAt, expiresIn, qrImage}
+W -> WS : wss /ws/device-link?sessionId&identityId
+WS --> W : {status: LISTENING, expiresAt}
+W -> U : Muestra QR y cuenta regresiva
+
+== Enlace (app) ==
+U -> A : Botón "Enlazar dispositivo"
+A -> S : GET /DeviceLink/ServerPublicKeys
+S --> A : {signingKey, encryptionKey} (SPKI base64url, con kid)
+U -> A : Escanea el QR
+A -> A : verifyQr: v == 1, exp vigente y firma válida con signingKey
+
+alt Firma inválida o QR vencido
+  A -> U : "Código no válido"
+else QR válido
+  A -> P : Obtiene token de FCM (Android e iOS)
+  P --> A : pushToken
+  A -> A : encryptLinkPayload con encryptionKey:\n{sid, ch, modelo, marca, os, pushToken, appVersion}\n-> {epk, ct}
+  A -> S : POST /DeviceLink/ConfirmLink {sessionId, epk, ct}
+  S -> S : Descifra y valida sid, ch, vigencia y que no se haya usado
+  alt Error
+    S --> A : 400 / 404 / 409 (texto del mensaje)
+    A -> U : Mensaje según el código\n(p. ej. "El QR ya venció, genera uno nuevo")
+  else Válido
+    S -> S : Registra el dispositivo y marca el challenge como usado
+    S --> A : 200 {deviceId, identityId}
+    S -> WS : pg_notify (cambio de estatus)
+    WS --> W : {status: LINKED, device: {deviceId, modelo, marca, os}}
+    WS -> P : Push "Dispositivo enlazado"
+    P -> A : data {type: device_linked, sessionId, deviceId}
+    W -> U : "Dispositivo enlazado"
+
+    note across : Creación de llaves (passkey). Pendiente: el backend no definió con qué credencial la app llama a estos servicios
+    A -> S : Servicios de creación de llaves (identityId, deviceId)
+    S --> A : OK
+    A -> U : Home
+  end
+end
+
+@enduml

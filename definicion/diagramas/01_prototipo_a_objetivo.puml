@@ -1,0 +1,47 @@
+@startuml 01_prototipo_a_objetivo
+!pragma layout smetana
+!include _estilo.iuml
+title Nok Nok · Del prototipo al objetivo (qué se reutiliza, qué se construye, qué se retira)
+
+left to right direction
+
+rectangle "PROTOTIPO (hoy)" as P #FFF0F0 {
+  component "App KMP\nmultiplatform/proyecto_nok_nok" as KMP #FFE0E0
+  component "Fido2Bank\n(NestJS BFF + Angular)" as FB #FFE0E0
+  component "AuthenticationServer\n(.NET 8 :8013, rama NokNokQA)\nconfig global en appsettings" as OLDAPI #FFE0E0
+  component "DeviceLinkSocket\n(.NET 8 :8016)" as OLDWS #FFE0E0
+  database "dbellave (compartida)" as OLDDB #FFE0E0
+}
+
+rectangle "OBJETIVO · FASE 1 (WEB)" as O1 C_NUEVO {
+  component "SDK web (TS)\nRené" as SWEB C_NUEVO
+  component "Fido2Bank como cliente de referencia\nBFF firma userToken y valida resultados" as FB2 C_NUEVO
+  component "NokNok.Api /v1\nmismo repo Web/nok-nok (DEC-31)\nEduardo" as API C_NUEVO
+  database "Base nueva Nok Nok\n(usuario dedicado)" as DB C_NUEVO
+  component "Panel de control\n(scripts + audit_log)" as PANEL C_NUEVO
+}
+
+rectangle "OBJETIVO · FASE 2 (CELULAR)" as O2 C_NUEVO {
+  component "SDK Android\nAndroid/sdk_fido2bank_android · Alberto" as SAND C_NUEVO
+  component "SDK iOS\nIOS/sdk_fido2bank_ios · Luis" as SIOS C_NUEVO
+  component "App Nok Nok Authenticator\nAndroid/app_authenticator_android\nIOS/app_authenticator_ios" as AUTH C_NUEVO
+  component "Socket multicliente" as WS C_NUEVO
+}
+
+FB --> SWEB : WebAuthn y QR\n(sin Angular)
+FB --> FB2 : BFF
+OLDAPI --> API : Fido2NetLib, options/verify\nde passkey, firma del QR
+OLDDB --> DB : esquema como referencia\n(+ clientId, sin password)
+OLDAPI ..> PANEL : appsettings → tablas client_*
+OLDWS --> WS : socket + pg_notify
+KMP --> SAND : lector CameraX + ML Kit,\nFirebase, red
+KMP --> SIOS : AVFoundation, Firebase\n(iOSSdkBridge.swift)
+KMP --> AUTH : pantallas como guía\n(lector, "¿Eres tú?")
+
+note bottom of P
+  Sigue como prototipo hasta que Fido2Bank y la app usen los SDK.
+  Se retira: contraseña (DEC-02), OTP, prueba de vida,
+  LoginWeb/Mobile (JWT), Recovery/*, GetIdentityIdByEmail,
+  ECIES (DEC-28), token = deviceId en localStorage.
+end note
+@enduml

@@ -1,0 +1,212 @@
+===== TABLAS
+               tabla               | filas_aprox 
+-----------------------------------+-------------
+ autenticacion.account_recovery    |          -1
+ autenticacion.challenges          |         176
+ autenticacion.device_link_session |          56
+ autenticacion.devices             |          82
+ autenticacion.fido2credentials    |           1
+ autenticacion.identities          |          52
+ autenticacion.identityuser        |           1
+ autenticacion.users               |           9
+ websocket.socket_connection       |          20
+ websocket.socket_event            |          51
+(10 rows)
+
+===== COLUMNAS
+               tabla               |      columna       |            tipo             | nulo |                 defecto                 
+-----------------------------------+--------------------+-----------------------------+------+-----------------------------------------
+ autenticacion.account_recovery    | recoveryid         | uuid                        | NO   | uuid_generate_v4()
+ autenticacion.account_recovery    | identityid         | uuid                        | NO   | 
+ autenticacion.account_recovery    | tokenhash          | bytea                       | NO   | 
+ autenticacion.account_recovery    | channel            | character varying(10)       | NO   | 
+ autenticacion.account_recovery    | status             | character varying(10)       | NO   | 'PENDING'::character varying
+ autenticacion.account_recovery    | expiresat          | timestamp with time zone    | NO   | 
+ autenticacion.account_recovery    | createdat          | timestamp with time zone    | NO   | now()
+ autenticacion.account_recovery    | usedat             | timestamp with time zone    | YES  | 
+ autenticacion.account_recovery    | fidocredentialid   | uuid                        | YES  | 
+ autenticacion.account_recovery    | deviceid           | uuid                        | YES  | 
+ autenticacion.account_recovery    | credentialsremoved | integer                     | YES  | 
+ autenticacion.account_recovery    | devicesdeactivated | integer                     | YES  | 
+ autenticacion.account_recovery    | passwordchanged    | boolean                     | YES  | 
+ autenticacion.challenges          | challengeid        | uuid                        | NO   | uuid_generate_v4()
+ autenticacion.challenges          | identityid         | uuid                        | NO   | 
+ autenticacion.challenges          | challengetoken     | text                        | NO   | 
+ autenticacion.challenges          | challengetype      | character varying(50)       | NO   | 
+ autenticacion.challenges          | datecreate         | timestamp without time zone | YES  | CURRENT_TIMESTAMP
+ autenticacion.challenges          | dateexpire         | timestamp without time zone | NO   | 
+ autenticacion.challenges          | isused             | boolean                     | YES  | false
+ autenticacion.device_link_session | sessionid          | uuid                        | NO   | 
+ autenticacion.device_link_session | identityid         | uuid                        | NO   | 
+ autenticacion.device_link_session | challenge          | character varying(64)       | NO   | 
+ autenticacion.device_link_session | status             | character varying(20)       | NO   | 'PENDING'::character varying
+ autenticacion.device_link_session | expiresat          | timestamp with time zone    | NO   | 
+ autenticacion.device_link_session | createdat          | timestamp with time zone    | NO   | now()
+ autenticacion.device_link_session | updatedat          | timestamp with time zone    | NO   | now()
+ autenticacion.devices             | deviceid           | uuid                        | NO   | uuid_generate_v4()
+ autenticacion.devices             | identityid         | uuid                        | NO   | 
+ autenticacion.devices             | devicename         | character varying(50)       | NO   | 
+ autenticacion.devices             | devicetype         | character varying(50)       | NO   | 
+ autenticacion.devices             | os                 | character varying(50)       | NO   | 
+ autenticacion.devices             | appversion         | character varying(20)       | YES  | 
+ autenticacion.devices             | isactive           | boolean                     | YES  | true
+ autenticacion.devices             | dateregister       | timestamp without time zone | YES  | CURRENT_TIMESTAMP
+ autenticacion.devices             | dateupdate         | timestamp without time zone | YES  | CURRENT_TIMESTAMP
+ autenticacion.devices             | brand              | character varying(50)       | YES  | 
+ autenticacion.devices             | pushtoken          | character varying(512)      | YES  | 
+ autenticacion.devices             | linksessionid      | uuid                        | YES  | 
+ autenticacion.fido2credentials    | fidocredentialid   | uuid                        | NO   | uuid_generate_v4()
+ autenticacion.fido2credentials    | credentialid       | bytea                       | NO   | 
+ autenticacion.fido2credentials    | identityid         | uuid                        | NO   | 
+ autenticacion.fido2credentials    | publickey          | bytea                       | NO   | 
+ autenticacion.fido2credentials    | signcount          | bigint                      | YES  | 0
+ autenticacion.fido2credentials    | aaguid             | uuid                        | NO   | 
+ autenticacion.fido2credentials    | datecreate         | timestamp without time zone | YES  | CURRENT_TIMESTAMP
+ autenticacion.identities          | identityid         | uuid                        | NO   | 
+ autenticacion.identities          | isactive           | boolean                     | NO   | true
+ autenticacion.identities          | datecreate         | timestamp without time zone | YES  | CURRENT_TIMESTAMP
+ autenticacion.identities          | dateupdate         | timestamp without time zone | YES  | CURRENT_TIMESTAMP
+ autenticacion.identityuser        | identityid         | uuid                        | NO   | 
+ autenticacion.identityuser        | userid             | uuid                        | NO   | 
+ autenticacion.identityuser        | isactive           | boolean                     | NO   | true
+ autenticacion.identityuser        | datecreate         | timestamp without time zone | YES  | CURRENT_TIMESTAMP
+ autenticacion.identityuser        | dateupdate         | timestamp without time zone | YES  | CURRENT_TIMESTAMP
+ autenticacion.users               | userid             | uuid                        | NO   | uuid_generate_v4()
+ autenticacion.users               | identityid         | uuid                        | NO   | 
+ autenticacion.users               | fullname           | character varying(100)      | NO   | 
+ autenticacion.users               | email              | character varying(100)      | NO   | 
+ autenticacion.users               | phonenumber        | character varying(20)       | YES  | 
+ autenticacion.users               | passwordhash       | bytea                       | NO   | 
+ autenticacion.users               | passwordsalt       | bytea                       | NO   | 
+ autenticacion.users               | passwordalgo       | character varying(50)       | NO   | 'PBKDF2-HMAC-SHA256'::character varying
+ autenticacion.users               | passworditerations | integer                     | NO   | 100000
+ autenticacion.users               | datecreate         | timestamp without time zone | YES  | CURRENT_TIMESTAMP
+ autenticacion.users               | dateupdate         | timestamp without time zone | YES  | CURRENT_TIMESTAMP
+ websocket.socket_connection       | connectionid       | uuid                        | NO   | 
+ websocket.socket_connection       | sessionid          | uuid                        | NO   | 
+ websocket.socket_connection       | identityid         | uuid                        | NO   | 
+ websocket.socket_connection       | servername         | character varying(100)      | NO   | 
+ websocket.socket_connection       | remoteip           | character varying(45)       | YES  | 
+ websocket.socket_connection       | status             | character varying(20)       | NO   | 'CONNECTED'::character varying
+ websocket.socket_connection       | closereason        | character varying(30)       | YES  | 
+ websocket.socket_connection       | pushstatus         | character varying(20)       | YES  | 
+ websocket.socket_connection       | pushmessageid      | character varying(200)      | YES  | 
+ websocket.socket_connection       | pusherror          | character varying(500)      | YES  | 
+ websocket.socket_connection       | connectedat        | timestamp with time zone    | NO   | now()
+ websocket.socket_connection       | updatedat          | timestamp with time zone    | NO   | now()
+ websocket.socket_connection       | closedat           | timestamp with time zone    | YES  | 
+ websocket.socket_event            | eventid            | bigint                      | NO   | 
+ websocket.socket_event            | connectionid       | uuid                        | NO   | 
+ websocket.socket_event            | status             | character varying(20)       | NO   | 
+ websocket.socket_event            | detail             | character varying(500)      | YES  | 
+ websocket.socket_event            | createdat          | timestamp with time zone    | NO   | now()
+(84 rows)
+
+===== LLAVES
+               tabla               | tipo |                  nombre                  |                                                                                                                                                      definicion                                                                                                                                                       
+-----------------------------------+------+------------------------------------------+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ autenticacion.challenges          | f    | fk_challenges_identities                 | FOREIGN KEY (identityid) REFERENCES autenticacion.identities(identityid) ON DELETE CASCADE
+ autenticacion.challenges          | p    | challenges_pkey                          | PRIMARY KEY (challengeid)
+ autenticacion.devices             | f    | fk_devices_device_link_session           | FOREIGN KEY (linksessionid) REFERENCES autenticacion.device_link_session(sessionid)
+ autenticacion.devices             | f    | fk_devices_identities                    | FOREIGN KEY (identityid) REFERENCES autenticacion.identities(identityid) ON DELETE CASCADE
+ autenticacion.devices             | p    | devices_pkey                             | PRIMARY KEY (deviceid)
+ autenticacion.fido2credentials    | f    | fk_fido2credentials_identities           | FOREIGN KEY (identityid) REFERENCES autenticacion.identities(identityid) ON DELETE CASCADE
+ autenticacion.fido2credentials    | p    | fido2credentials_pkey                    | PRIMARY KEY (fidocredentialid)
+ autenticacion.identities          | p    | identities_pkey                          | PRIMARY KEY (identityid)
+ autenticacion.identityuser        | f    | fk_identityuser_identities               | FOREIGN KEY (identityid) REFERENCES autenticacion.identities(identityid) ON DELETE CASCADE
+ autenticacion.identityuser        | p    | identityuser_pkey                        | PRIMARY KEY (identityid, userid)
+ autenticacion.users               | f    | fk_users_identities                      | FOREIGN KEY (identityid) REFERENCES autenticacion.identities(identityid) ON DELETE CASCADE
+ autenticacion.users               | p    | users_pkey                               | PRIMARY KEY (userid)
+ autenticacion.users               | u    | users_email_key                          | UNIQUE (email)
+ autenticacion.device_link_session | c    | ck_device_link_session_status            | CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'LINKED'::character varying, 'EXPIRED'::character varying, 'CANCELED'::character varying])::text[])))
+ autenticacion.device_link_session | p    | pk_device_link_session                   | PRIMARY KEY (sessionid)
+ autenticacion.device_link_session | u    | uq_device_link_session_challenge         | UNIQUE (challenge)
+ websocket.socket_connection       | c    | ck_socket_connection_status              | CHECK (((status)::text = ANY ((ARRAY['CONNECTED'::character varying, 'LISTENING'::character varying, 'LINKED_NOTIFIED'::character varying, 'PUSH_SENT'::character varying, 'PUSH_FAILED'::character varying, 'CLOSED'::character varying])::text[])))
+ websocket.socket_connection       | c    | ck_socket_connection_closereason         | CHECK (((closereason IS NULL) OR ((closereason)::text = ANY ((ARRAY['LINKED'::character varying, 'EXPIRED'::character varying, 'CANCELED'::character varying, 'CLIENT_DISCONNECTED'::character varying, 'REPLACED'::character varying, 'SERVER_SHUTDOWN'::character varying, 'ERROR'::character varying])::text[]))))
+ websocket.socket_connection       | c    | ck_socket_connection_pushstatus          | CHECK (((pushstatus IS NULL) OR ((pushstatus)::text = ANY ((ARRAY['SENT'::character varying, 'FAILED'::character varying, 'SKIPPED'::character varying])::text[]))))
+ websocket.socket_connection       | f    | fk_socket_connection_device_link_session | FOREIGN KEY (sessionid) REFERENCES autenticacion.device_link_session(sessionid)
+ websocket.socket_connection       | p    | pk_socket_connection                     | PRIMARY KEY (connectionid)
+ websocket.socket_event            | f    | fk_socket_event_socket_connection        | FOREIGN KEY (connectionid) REFERENCES websocket.socket_connection(connectionid)
+ websocket.socket_event            | p    | pk_socket_event                          | PRIMARY KEY (eventid)
+ autenticacion.account_recovery    | c    | ck_account_recovery_channel              | CHECK (((channel)::text = ANY ((ARRAY['EMAIL'::character varying, 'SMS'::character varying])::text[])))
+ autenticacion.account_recovery    | c    | ck_account_recovery_status               | CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'USED'::character varying, 'EXPIRED'::character varying, 'CANCELED'::character varying])::text[])))
+ autenticacion.account_recovery    | f    | fk_account_recovery_identities           | FOREIGN KEY (identityid) REFERENCES autenticacion.identities(identityid) ON DELETE CASCADE
+ autenticacion.account_recovery    | p    | pk_account_recovery                      | PRIMARY KEY (recoveryid)
+ autenticacion.account_recovery    | u    | uq_account_recovery_tokenhash            | UNIQUE (tokenhash)
+(28 rows)
+
+===== INDICES
+               tabla               |               indexname                |                                                                     indexdef                                                                      
+-----------------------------------+----------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------
+ autenticacion.account_recovery    | ix_account_recovery_identity_status    | CREATE INDEX ix_account_recovery_identity_status ON autenticacion.account_recovery USING btree (identityid, status)
+ autenticacion.account_recovery    | pk_account_recovery                    | CREATE UNIQUE INDEX pk_account_recovery ON autenticacion.account_recovery USING btree (recoveryid)
+ autenticacion.account_recovery    | uq_account_recovery_tokenhash          | CREATE UNIQUE INDEX uq_account_recovery_tokenhash ON autenticacion.account_recovery USING btree (tokenhash)
+ autenticacion.challenges          | challenges_pkey                        | CREATE UNIQUE INDEX challenges_pkey ON autenticacion.challenges USING btree (challengeid)
+ autenticacion.device_link_session | ix_device_link_session_identity_status | CREATE INDEX ix_device_link_session_identity_status ON autenticacion.device_link_session USING btree (identityid, status)
+ autenticacion.device_link_session | pk_device_link_session                 | CREATE UNIQUE INDEX pk_device_link_session ON autenticacion.device_link_session USING btree (sessionid)
+ autenticacion.device_link_session | uq_device_link_session_challenge       | CREATE UNIQUE INDEX uq_device_link_session_challenge ON autenticacion.device_link_session USING btree (challenge)
+ autenticacion.devices             | devices_pkey                           | CREATE UNIQUE INDEX devices_pkey ON autenticacion.devices USING btree (deviceid)
+ autenticacion.devices             | ix_devices_identity_pushtoken          | CREATE INDEX ix_devices_identity_pushtoken ON autenticacion.devices USING btree (identityid, pushtoken) WHERE (pushtoken IS NOT NULL)
+ autenticacion.devices             | ux_devices_linksessionid               | CREATE UNIQUE INDEX ux_devices_linksessionid ON autenticacion.devices USING btree (linksessionid) WHERE (linksessionid IS NOT NULL)
+ autenticacion.fido2credentials    | fido2credentials_pkey                  | CREATE UNIQUE INDEX fido2credentials_pkey ON autenticacion.fido2credentials USING btree (fidocredentialid)
+ autenticacion.identities          | identities_pkey                        | CREATE UNIQUE INDEX identities_pkey ON autenticacion.identities USING btree (identityid)
+ autenticacion.identityuser        | identityuser_pkey                      | CREATE UNIQUE INDEX identityuser_pkey ON autenticacion.identityuser USING btree (identityid, userid)
+ autenticacion.users               | users_email_key                        | CREATE UNIQUE INDEX users_email_key ON autenticacion.users USING btree (email)
+ autenticacion.users               | users_pkey                             | CREATE UNIQUE INDEX users_pkey ON autenticacion.users USING btree (userid)
+ websocket.socket_connection       | ix_socket_connection_open_by_server    | CREATE INDEX ix_socket_connection_open_by_server ON websocket.socket_connection USING btree (servername) WHERE ((status)::text <> 'CLOSED'::text)
+ websocket.socket_connection       | ix_socket_connection_sessionid         | CREATE INDEX ix_socket_connection_sessionid ON websocket.socket_connection USING btree (sessionid)
+ websocket.socket_connection       | pk_socket_connection                   | CREATE UNIQUE INDEX pk_socket_connection ON websocket.socket_connection USING btree (connectionid)
+ websocket.socket_event            | ix_socket_event_connectionid           | CREATE INDEX ix_socket_event_connectionid ON websocket.socket_event USING btree (connectionid)
+ websocket.socket_event            | pk_socket_event                        | CREATE UNIQUE INDEX pk_socket_event ON websocket.socket_event USING btree (eventid)
+(20 rows)
+
+===== FUNCIONES
+                        nombre                        |     tipo      |                                                                                                                                                                         argumentos                                                                                                                                                                          
+------------------------------------------------------+---------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ autenticacion.complete_account_recovery              | función       | p_tokenhash bytea, p_credentialid bytea, p_publickey bytea, p_aaguid uuid, p_signcount bigint, p_devicename character varying, p_brand character varying, p_os character varying, p_appversion character varying, p_pushtoken character varying, p_passwordhash bytea, p_passwordsalt bytea, p_passwordalgo character varying, p_passworditerations integer
+ autenticacion.delete_fido_credential_by_credentialid | procedimiento | IN p_identityid uuid, IN p_fidocredentialid uuid
+ autenticacion.get_account_recovery                   | función       | p_tokenhash bytea
+ autenticacion.get_credential_by_identityid           | función       | p_identityid uuid
+ autenticacion.get_credential_pass_by_identityid      | función       | p_identityid uuid
+ autenticacion.get_credentials_saved_by_identityid    | función       | p_identityid uuid
+ autenticacion.get_exist_challenge_by_challenge       | función       | p_challenge text, p_identityid uuid
+ autenticacion.get_identity_by_email                  | función       | p_email character varying
+ autenticacion.get_new_identity                       | función       | 
+ autenticacion.get_user_info_by_identityid            | función       | p_identityid uuid
+ autenticacion.insert_account_recovery                | función       | p_identityid uuid, p_tokenhash bytea, p_channel character varying, p_expiresat timestamp with time zone
+ autenticacion.insert_challenge                       | procedimiento | IN p_identityid uuid, IN p_challengetoken text, IN p_challengetype character varying
+ autenticacion.insert_device                          | procedimiento | IN p_identityid uuid, IN p_devicename character varying, IN p_devicetype character varying, IN p_os character varying, IN p_appversion character varying
+ autenticacion.insert_device_link_session             | procedimiento | IN p_sessionid uuid, IN p_identityid uuid, IN p_challenge character varying, IN p_expiresat timestamp with time zone
+ autenticacion.insert_fido2_credentials               | procedimiento | IN p_identityid uuid, IN p_credentialid bytea, IN p_publickey bytea, IN p_aaguid uuid, IN p_signcount bigint
+ autenticacion.insert_identity                        | procedimiento | IN p_id_identidad uuid
+ autenticacion.insert_linked_device                   | función       | p_sessionid uuid, p_challenge character varying, p_devicename character varying, p_brand character varying, p_os character varying, p_appversion character varying, p_pushtoken character varying
+ autenticacion.insert_user                            | función       | p_identityid uuid, p_fullname character varying, p_email character varying, p_phonenumber character varying, p_passwordhash bytea, p_passwordsalt bytea, p_passwordalgo character varying, p_passworditerations integer
+ autenticacion.update_challenge_state                 | procedimiento | IN p_identityid uuid, IN p_challenge text
+ autenticacion.update_password_by_identityid          | procedimiento | IN p_identityid uuid, IN p_new_passwordhash bytea, IN p_new_passwordsalt bytea, IN p_new_passwordalgo character varying, IN p_new_passworditerations integer
+ websocket.close_orphan_socket_connections            | función       | p_servername character varying
+ websocket.close_socket_connection                    | procedimiento | IN p_connectionid uuid, IN p_closereason character varying, IN p_detail character varying
+ websocket.get_device_link_session                    | función       | p_sessionid uuid
+ websocket.get_linked_device                          | función       | p_sessionid uuid
+ websocket.insert_socket_connection                   | procedimiento | IN p_connectionid uuid, IN p_sessionid uuid, IN p_identityid uuid, IN p_servername character varying, IN p_remoteip character varying
+ websocket.notify_device_link_status                  | función       | 
+ websocket.update_socket_connection_status            | procedimiento | IN p_connectionid uuid, IN p_status character varying, IN p_detail character varying
+ websocket.update_socket_push                         | procedimiento | IN p_connectionid uuid, IN p_pushstatus character varying, IN p_pushmessageid character varying, IN p_pusherror character varying
+(28 rows)
+
+===== TRIGGERS
+               tabla               |          trigger_name          |    cuando    |                    action_statement                    
+-----------------------------------+--------------------------------+--------------+--------------------------------------------------------
+ autenticacion.device_link_session | trg_device_link_session_status | AFTER UPDATE | EXECUTE FUNCTION websocket.notify_device_link_status()
+(1 row)
+
+===== PERMISOS app_dbellave
+   rolname    | rolsuper | rolcreaterole | rolcreatedb | rolbypassrls 
+--------------+----------+---------------+-------------+--------------
+ app_dbellave | t        | f             | f           | f
+(1 row)
+
+ esquemas_con_permiso_escritura 
+--------------------------------
+                             34
+(1 row)
+

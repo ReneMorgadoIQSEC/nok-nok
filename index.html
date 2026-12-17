@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fido2Bank · ejemplo</title>
+<script src="/fido2bank.js?v=3"></script>
+<style>
+  :root { --azul:#017BE0; --gris:#5b6470; --borde:#dde3ea; --fondo:#f5f7fa; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, sans-serif; background:var(--fondo); color:#1d2430; }
+  header { background:var(--azul); color:#fff; padding:14px 20px; }
+  header h1 { margin:0; font-size:18px; }
+  header p { margin:6px 0 0; font-size:13px; }
+  main { max-width:760px; margin:0 auto; padding:16px; display:grid; gap:16px; }
+  section { background:#fff; border:1px solid var(--borde); border-radius:12px; padding:16px; }
+  h2 { font-size:16px; margin:0 0 12px; }
+  h3 { font-size:14px; margin:16px 0 8px; color:#1d2430; }
+  h3:first-of-type { margin-top:0; }
+  label { font-size:13px; color:var(--gris); display:block; margin:0 0 4px; }
+  input, select { width:100%; padding:8px 10px; border:1px solid var(--borde); border-radius:8px; font-size:14px; }
+  button { margin-top:10px; padding:9px 14px; border:0; border-radius:8px; background:var(--azul); color:#fff; font-size:14px; cursor:pointer; }
+  button.sec { background:#fff; color:var(--azul); border:1px solid var(--azul); }
+  button.peligro { background:#c62828; }
+  .correo { display:flex; gap:8px; align-items:center; }
+  .correo input { flex:1; }
+  .correo button { margin-top:0; white-space:nowrap; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .row select { width:auto; min-width:140px; }
+  .qr { margin:12px auto; width:260px; }
+  .qr img { display:block; width:260px; height:auto; margin:0 auto; }
+  .cuenta { margin:12px 0 0; padding:10px 12px; border-radius:8px; background:#f1f4f8; font-size:13px; }
+  .cuenta p { margin:0 0 6px; }
+  .cuenta p:last-child { margin:0; }
+  .cuenta code { word-break:break-all; }
+  pre { background:#0f1720; color:#d6e2ee; padding:10px; border-radius:8px; font-size:12px; overflow:auto; max-height:320px; white-space:pre-wrap; word-break:break-all; margin:0; }
+  .fb { margin-top:10px; font-size:13px; padding:8px 10px; border-radius:8px; background:#f1f4f8; word-break:break-word; }
+  .fb.ok { background:#e8f5e9; color:#1b5e20; }
+  .fb.mal { background:#fdecea; color:#b71c1c; }
+  .fb:empty { display:none; }
+  .metodo { margin-top:8px; display:flex; gap:8px; align-items:center; justify-content:space-between; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Fido2Bank · ejemplo del SDK</h1>
+  <p>Servicios: __UTILITIES_API_URL__</p>
+</header>
+<main>
+  <section>
+    <h2>Cuenta</h2>
+    <label for="email">Correo</label>
+    <div class="correo">
+      <input id="email" type="email" autocomplete="username" value="renemorgado33@gmail.com">
+      <button id="cuenta" type="button">Buscar cuenta</button>
+    </div>
+    <div class="cuenta" id="cuenta-datos" hidden>
+      <p>identityId<br><code id="identity-id"></code></p>
+      <p>deviceId<br><code id="device-id"></code></p>
+    </div>
+    <div class="fb" id="fb-cuenta"></div>
+  </section>
+
+  <section>
+    <h2>Registro</h2>
+    <label for="metodo">Método</label>
+    <select id="metodo">
+      <option value="PASSKEY">Passkey</option>
+      <option value="SECURITY_KEY">Llave física</option>
+    </select>
+    <button id="habilitar" type="button">Habilitar</button>
+    <div class="fb" id="fb-registro"></div>
+  </section>
+
+  <section>
+    <h2>Inicio de sesión</h2>
+    <h3>Passkey o llave</h3>
+    <button id="entrar" type="button">Iniciar sesión</button>
+    <div class="fb" id="fb-login"></div>
+
+    <h3>Celular</h3>
+    <div class="row">
+      <select id="canal">
+        <option value="QR">QR</option>
+        <option value="PUSH">Push</option>
+      </select>
+      <button id="celular" type="button">Pedir aprobación</button>
+      <button id="cancelar" class="sec" type="button">Cancelar</button>
+    </div>
+    <div class="qr" id="qr-celular"></div>
+    <div class="fb" id="fb-celular"></div>
+  </section>
+
+  <section>
+    <h2>Administración</h2>
+    <h3>Vincular celular</h3>
+    <div class="row">
+      <button id="vincular" type="button">Generar QR de vínculo</button>
+      <button id="cancelar-vinculo" class="sec" type="button">Cancelar</button>
+    </div>
+    <div class="qr" id="qr-vinculo"></div>
+    <div class="fb" id="fb-vinculo"></div>
+
+    <h3>Métodos del usuario</h3>
+    <div class="row">
+      <button id="listar" type="button">Listar</button>
+      <button id="baja" class="peligro" type="button">Baja del usuario</button>
+    </div>
+    <div id="lista"></div>
+    <div class="fb" id="fb-metodos"></div>
+  </section>
+
+  <section>
+    <h2>Actividad</h2>
+    <pre id="log"></pre>
+  </section>
+</main>
+<script>
+const SERVICIOS = '__UTILITIES_API_URL__';
+const $ = (id) => document.getElementById(id);
+let cuenta = null;
+let sesion = null;
+
+function bank() {
+  const socket = `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws/device-link`;
+  return new Fido2Bank({
+    apiUrl: location.origin,
+    eventsUrl: socket,
+  });
+}
+
+function log(titulo, datos) {
+  const hora = new Date().toLocaleTimeString();
+  $('log').textContent = `[${hora}] ${titulo}\n${datos ? JSON.stringify(datos, null, 2) : ''}\n\n` + $('log').textContent;
+}
+
+function fb(id, texto, tipo) {
+  const el = $(id);
+  el.className = 'fb' + (tipo ? ' ' + tipo : '');
+  el.textContent = texto;
+}
+
+function correo() {
+  return $('email').value.trim();
+}
+
+function cuentaGuardada() {
+  if (!cuenta) {
+    throw new Error('Busca la cuenta con el correo antes de continuar.');
+  }
+  if (cuenta.email !== correo()) {
+    throw new Error('El correo cambió. Vuelve a buscar la cuenta.');
+  }
+  return cuenta;
+}
+
+function datos() {
+  const actual = cuentaGuardada();
+  return { email: actual.email, identityId: actual.identityId };
+}
+
+function mostrarCuenta(actual) {
+  $('identity-id').textContent = actual.identityId;
+  $('device-id').textContent = actual.deviceId;
+  $('cuenta-datos').hidden = false;
+}
+
+function pintarQr(id, imagen) {
+  const caja = $(id);
+  caja.innerHTML = '';
+  if (!imagen) return;
+  const img = document.createElement('img');
+  img.src = imagen;
+  img.alt = 'Código QR';
+  caja.append(img);
+}
+
+function mostrarSesion(nueva, panel, qrId) {
+  if (sesion) {
+    sesion.ignorar = true;
+    sesion.cancel().catch(() => {});
+  }
+  nueva.panel = panel;
+  nueva.qrId = qrId;
+  sesion = nueva;
+  pintarQr(qrId, nueva.qr);
+  fb(panel, 'Esperando al celular.', 'ok');
+  nueva.finished.then((evento) => {
+    const equipo = evento.device ? ` ${evento.device.marca || ''} ${evento.device.modelo || ''}`.trim() : '';
+    fb(panel, `El celular leyó el código.${equipo ? ' ' + equipo : ''}`, 'ok');
+    log(evento.type, evento.device || evento);
+    pintarQr(qrId, '');
+  }).catch((error) => {
+    if (nueva.ignorar || sesion !== nueva) return;
+    fb(panel, error.message, 'mal');
+  });
+}
+
+async function correr(panel, accion) {
+  try {
+    return await accion(bank());
+  } catch (error) {
+    fb(panel, error.message || String(error), 'mal');
+    log('error', { code: error.code, message: error.message });
+    return null;
+  }
+}
+
+$('email').addEventListener('input', () => {
+  if (!cuenta || cuenta.email === correo()) return;
+  cuenta = null;
+  $('cuenta-datos').hidden = true;
+  fb('fb-cuenta', 'El correo cambió. Vuelve a buscar la cuenta.');
+});
+
+$('cuenta').onclick = () => correr('fb-cuenta', async (sdk) => {
+  const encontrada = await sdk.getIdentity(correo());
+  cuenta = { email: correo(), ...encontrada };
+  mostrarCuenta(cuenta);
+  log('cuenta en ' + SERVICIOS, cuenta);
+  fb('fb-cuenta', 'Cuenta encontrada. Las demás secciones usan esta respuesta.', 'ok');
+});
+
+$('habilitar').onclick = () => correr('fb-registro', async (sdk) => {
+  const alta = await sdk.register({ ...datos(), type: $('metodo').value });
+  log('registro', alta);
+  fb('fb-registro', 'Credencial creada.', 'ok');
+});
+
+$('entrar').onclick = () => correr('fb-login', async (sdk) => {
+  const entrada = await sdk.login(datos());
+  log('login', entrada);
+  fb('fb-login', 'Passkey validada.', 'ok');
+});
+
+$('celular').onclick = () => correr('fb-celular', async (sdk) => {
+  const nueva = await sdk.loginWithDevice({
+    ...datos(),
+    channel: $('canal').value,
+    onEvent: (evento) => log('socket ' + evento.type, evento),
+  });
+  log('solicitud', { id: nueva.id, identityId: nueva.identityId, expiresIn: nueva.expiresIn });
+  mostrarSesion(nueva, 'fb-celular', 'qr-celular');
+});
+
+$('vincular').onclick = () => correr('fb-vinculo', async (sdk) => {
+  const nueva = await sdk.linkDevice({
+    ...datos(),
+    onEvent: (evento) => log('socket ' + evento.type, evento),
+  });
+  log('vínculo', { id: nueva.id, identityId: nueva.identityId, expiresIn: nueva.expiresIn });
+  mostrarSesion(nueva, 'fb-vinculo', 'qr-vinculo');
+});
+
+function cancelar(panel, qrId) {
+  return correr(panel, async () => {
+    if (!sesion || sesion.panel !== panel) throw new Error('No hay una solicitud en curso.');
+    const actual = sesion;
+    actual.ignorar = true;
+    await actual.cancel();
+    if (sesion === actual) sesion = null;
+    pintarQr(qrId, '');
+    fb(panel, 'Solicitud cancelada.', 'ok');
+  });
+}
+
+$('cancelar').onclick = () => cancelar('fb-celular', 'qr-celular');
+$('cancelar-vinculo').onclick = () => cancelar('fb-vinculo', 'qr-vinculo');
+
+$('listar').onclick = () => correr('fb-metodos', async (sdk) => {
+  const metodos = await sdk.listMethods(datos());
+  log('métodos', metodos);
+  $('lista').innerHTML = metodos.length
+    ? metodos.map((item) => `<div class="metodo"><span>${item.name} · ${item.createdAt}</span>
+        <button class="sec" type="button" data-id="${item.id}">Quitar</button></div>`).join('')
+    : 'Sin métodos';
+  fb('fb-metodos', `${metodos.length} método(s).`, 'ok');
+});
+
+$('lista').onclick = (event) => {
+  const id = event.target?.dataset?.id;
+  if (!id) return;
+  correr('fb-metodos', async (sdk) => {
+    await sdk.removeMethod({ ...datos(), id });
+    fb('fb-metodos', 'Método quitado.', 'ok');
+    $('listar').click();
+  });
+};
+
+$('baja').onclick = () => correr('fb-metodos', async (sdk) => {
+  cuentaGuardada();
+  await sdk.deleteUser();
+});
+</script>
+</body>
+</html>

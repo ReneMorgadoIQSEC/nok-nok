@@ -1,0 +1,52 @@
+@startuml 14_hu_f3_f4_aprobar_celular
+!include _estilo.iuml
+title HU-F3 / HU-F4 · Entrar a la web aprobando con el celular (fase 2)\nPush primero (con número de coincidencia) · QR como alterno
+autonumber
+
+actor "Usuario" as U
+participant "Backend del cliente" as BC C_TERCERO
+participant "Sitio del cliente\n+ SDK web" as WEB C_NUEVO
+participant "API Nok Nok /v1\n+ socket" as API C_NUEVO
+participant "Firebase / APNs" as FCM C_TERCERO
+participant "Celular vinculado\n(authenticator o app + SDK)" as CEL C_NUEVO
+
+BC -> WEB : página de login con nonce
+U -> WEB : correo + "Entrar con mi celular"
+WEB -> API : POST /v1/login/device\n{clientId, email, channel, nonce}
+API -> API : auth_request (challenge, contexto,\nvigencia push_ttl / qr_ttl)
+
+alt channel = PUSH (predeterminado)
+  API --> WEB : requestId, matchNumber "47", ticket
+  WEB -> API : WS /v1/events (ticket)
+  WEB --> U : "Elige 47 en tu celular" · [Usar código QR]
+  API -> FCM : push {requestId} (canal según la forma de entrega)
+  FCM -> CEL : notificación
+  U -> CEL : toca la notificación
+  CEL -> API : GET /v1/auth/requests/{id} (firmada)
+  API --> CEL : contexto + challenge + opciones [12] [47] [83]
+  CEL -> U : "¿Eres tú? Banco A · Chrome · Windows · CDMX"
+  U -> CEL : elige 47 + biometría o PIN
+else channel = QR (alterno o falla de push)
+  API --> WEB : requestId, QR firmado, ticket
+  WEB -> API : WS /v1/events (ticket)
+  WEB --> U : QR + cuenta regresiva (se regenera al vencer)
+  U -> CEL : escanea el QR
+  CEL -> API : GET /v1/auth/requests/{id} (firmada)
+  API --> WEB : SCANNED
+  API --> CEL : contexto + challenge
+  CEL -> U : "¿Eres tú? Banco A · Chrome · Windows · CDMX"
+  U -> CEL : Aprobar + biometría o PIN
+end
+
+CEL -> CEL : firma requestId + challenge (+ número)\ncon la llave del dispositivo
+CEL -> API : POST /v1/auth/requests/{id}/approve
+API -> API : llave del celular activo de ESE usuario;\nnúmero correcto; no vencida
+API --> WEB : APPROVED (resultado firmado {method: DEVICE, nonce})
+WEB -> BC : resultado
+BC -> BC : valida firma, aud, exp, nonce
+BC --> U : crea SU sesión
+
+alt Rechazar · número equivocado · vencida
+  API --> WEB : REJECTED / EXPIRED (evento de seguridad si fue rechazo)
+end
+@enduml

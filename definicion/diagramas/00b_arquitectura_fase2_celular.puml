@@ -1,0 +1,47 @@
+@startuml 00b_arquitectura_fase2_celular
+!pragma layout smetana
+!include _estilo.iuml
+title Nok Nok · Arquitectura fase 2 (celular aprobador)\nVerde = se reutiliza del prototipo · Azul = nuevo · Gris = del cliente / externo
+
+top to bottom direction
+
+rectangle "LADO DEL CLIENTE" as CLI C_TERCERO {
+  component "Sitio web del cliente\n+ SDK web\nlinkDevice · login(email, 'device', nonce)" as SWEB C_NUEVO
+  component "Backend del cliente\nfirma userToken · valida resultados" as BCLI C_TERCERO
+  component "App del cliente (mobile_mode = SDK)\n+ SDK móvil (Kotlin · Swift)\nregisterDevice · approve\nenroll · login (passkey / llave)" as APPC C_NUEVO
+}
+
+rectangle "NOK NOK" as NN C_NUEVO {
+  component "App Nok Nok Authenticator\n(mobile_mode = AUTHENTICATOR)\nmulticliente, sobre el SDK móvil" as AUTH C_NUEVO
+  component "API /v1\ndevices · login/device\nauth/requests" as API C_NUEVO
+  component "Socket de eventos\nla web espera al celular" as SOCK C_REUSA
+  component "Envío de push\ncanal Nok Nok o del cliente" as PUSH C_NUEVO
+  database "Base Nok Nok\n+ device · link_request · auth_request" as DB C_NUEVO
+  component "Bóveda\ncredenciales push del cliente" as VAULT C_NUEVO
+}
+
+component "Firebase / APNs" as FCM C_TERCERO
+
+BCLI --> SWEB : userToken · nonce
+SWEB --> BCLI : resultado firmado
+BCLI --> APPC : userToken
+SWEB --> API : HTTPS /v1
+SWEB --> SOCK : WSS (ticket)
+APPC --> API : peticiones firmadas\ncon la llave del dispositivo
+AUTH --> API : peticiones firmadas\ncon la llave del dispositivo
+API --> DB
+API --> SOCK : pg_notify
+API --> PUSH
+PUSH --> VAULT
+PUSH --> FCM
+FCM --> AUTH : {requestId}
+FCM --> APPC : {requestId}
+
+note as N1
+  Cada cliente usa una sola forma (DEC-23):
+  sin app → app authenticator (vincula por QR, push de Nok Nok)
+  con app → SDK (vincula con userToken, push del cliente)
+  Aprobar = llave del dispositivo + biometría o PIN (DEC-24, DEC-27)
+  Un celular por usuario (DEC-16) · número de coincidencia (DEC-29)
+end note
+@enduml

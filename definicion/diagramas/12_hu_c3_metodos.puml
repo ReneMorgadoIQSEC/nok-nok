@@ -1,0 +1,39 @@
+@startuml 12_hu_c3_metodos
+!include _estilo.iuml
+title HU-C3 · Métodos del usuario (listar y quitar passkeys, llaves y celular)
+autonumber
+
+actor "Usuario\n(ya autenticado)" as U
+participant "Sitio del cliente\n+ SDK web" as WEB C_NUEVO
+participant "Backend del cliente" as BC C_TERCERO
+participant "API Nok Nok /v1" as API C_NUEVO
+database "Base Nok Nok" as DB C_NUEVO
+
+U -> WEB : "Seguridad"
+WEB -> BC : pide userToken
+BC --> WEB : userToken (5 min, un uso)
+WEB -> API : GET /v1/credentials (userToken)
+API -> DB : credenciales activas del usuario y cliente\n(+ celular vinculado, fase 2)
+API --> WEB : [{id, method, name, createdAt, lastUsedAt}]
+WEB --> U : "YubiKey 5 NFC · Passkey de Google · iPhone 12"
+
+U -> WEB : "Quitar YubiKey 5 NFC"
+WEB -> BC : pide otro userToken
+BC --> WEB : userToken
+WEB -> API : DELETE /v1/credentials/{id} (userToken)
+API -> DB : credential REMOVED (o device REVOKED)\ncancela solicitudes abiertas
+API --> WEB : resultado firmado {event: REMOVED, id}
+WEB -> WEB : passkey: signalUnknownCredential\n(el gestor la oculta, si el navegador lo soporta)
+WEB -> BC : resultado (avisa al usuario si quiere)
+
+group Baja del usuario (cierra su cuenta en el cliente)
+  WEB -> API : DELETE /v1/user (userToken)
+  API -> DB : borra usuario, credenciales y celular
+  API --> WEB : resultado firmado {event: USER_DELETED}
+end
+
+note over U, DB
+  Recuperación: perdió la llave o el celular → entra con el login del cliente,
+  lo quita aquí y habilita o vincula otro (HU-F1 / HU-M1). HU-C2 retirada.
+end note
+@enduml

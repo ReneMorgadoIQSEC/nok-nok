@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nok Nok · Iniciar sesión con QR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --primario:#017BE0; --naranja:#FF5900; --fondo:#F9F9F9; --texto:#000; --gris:#929292; --borde:rgba(0,0,0,.1);
+          --ok:#10B981; --error:#DC2626; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Poppins, system-ui, sans-serif; background:var(--fondo); color:var(--texto); }
+  header { background:#fff; border-bottom:1px solid var(--borde); padding:16px 24px; font-weight:600; color:var(--primario); }
+  main { max-width:520px; margin:32px auto; padding:0 16px; display:grid; gap:16px; }
+  .card { background:#fff; border:1px solid var(--borde); border-radius:8px; padding:24px; }
+  h1 { font-size:22px; margin:0 0 4px; } p { margin:0; color:var(--gris); }
+  label { display:block; font-size:14px; margin:16px 0 6px; }
+  input { width:100%; padding:12px; border:1px solid var(--borde); border-radius:8px; font:inherit; }
+  button { margin-top:16px; width:100%; height:48px; border:0; border-radius:8px; background:var(--primario); color:#fff; font:inherit; font-weight:500; cursor:pointer; }
+  button:disabled { background:#D9D9D9; color:#B3B3B3; cursor:default; }
+  .mono { font-family:ui-monospace, Menlo, monospace; font-size:12px; word-break:break-all; color:var(--gris); }
+  #qr { display:none; text-align:center; }
+  #qr img { width:260px; height:260px; image-rendering:pixelated; }
+  .estado { display:inline-block; padding:4px 12px; border-radius:999px; font-size:14px; font-weight:500; background:rgba(1,123,224,.1); color:var(--primario); }
+  .estado.ok { background:rgba(16,185,129,.12); color:var(--ok); } .estado.error { background:rgba(220,38,38,.08); color:var(--error); }
+  #dispositivo { margin-top:16px; text-align:left; display:none; }
+  #dispositivo dt { font-size:12px; color:var(--gris); } #dispositivo dd { margin:0 0 8px; }
+  #log { list-style:none; padding:0; margin:0; display:grid; gap:4px; }
+</style>
+</head>
+<body>
+<header>IQSEC · Nok Nok — pruebas</header>
+<main>
+  <section class="card">
+    <h1>Iniciar sesión sin contraseña</h1>
+    <p>Escribe tu correo, genera el QR y escanéalo desde la app (Home &gt; Iniciar sesión en la web).</p>
+    <label for="email">Correo de la cuenta</label>
+    <input id="email" type="email" placeholder="usuario@iqsec.com.mx" autocomplete="email">
+    <button id="btnBuscar">Buscar cuenta</button>
+    <p id="identidad" class="mono" style="margin-top:12px"></p>
+    <button id="btnQr" disabled>Generar QR</button>
+  </section>
+
+  <section id="qr" class="card">
+    <img id="qrImg" alt="Código QR para iniciar sesión">
+    <p><span id="estado" class="estado">—</span></p>
+    <p id="cuenta" style="margin-top:8px"></p>
+    <dl id="dispositivo"></dl>
+  </section>
+
+  <section class="card">
+    <h1 style="font-size:16px">Mensajes del socket</h1>
+    <ul id="log" class="mono"></ul>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+let identityId = null, fuente = null, reloj = null;
+
+function log(texto) {
+  const li = document.createElement("li");
+  li.textContent = `${new Date().toLocaleTimeString()}  ${texto}`;
+  $("log").prepend(li);
+}
+function estado(texto, tipo = "") { $("estado").textContent = texto; $("estado").className = `estado ${tipo}`; }
+function detenerCuenta() { clearInterval(reloj); reloj = null; }
+function cuentaRegresiva(expiraEn) {
+  detenerCuenta();
+  const pintar = () => {
+    const seg = Math.max(0, expiraEn - Math.floor(Date.now() / 1000));
+    $("cuenta").textContent = seg > 0 ? `El QR vence en ${seg} s` : "El QR venció";
+    if (seg === 0) detenerCuenta();
+  };
+  pintar(); reloj = setInterval(pintar, 1000);
+}
+function mensajeError(r) {
+  const b = r.body;
+  return typeof b === "string" ? b : (b && (b.message || b.title)) || `HTTP ${r.status}`;
+}
+
+$("btnBuscar").onclick = async () => {
+  const email = $("email").value.trim();
+  if (!email) return;
+  $("identidad").textContent = "Buscando…";
+  const r = await (await fetch(`/api/identidad?email=${encodeURIComponent(email)}`)).json();
+  // El API regresa data.identityId = { identityId, deviceId }; se acepta también el valor plano
+  const datos = r.body && (r.body.data || r.body);
+  const id = datos && datos.identityId;
+  identityId = r.ok ? ((id && typeof id === "object" ? id.identityId : id) || null) : null;
+  $("identidad").textContent = identityId ? `identityId: ${identityId}` : `No se encontró la cuenta (${mensajeError(r)})`;
+  $("btnQr").disabled = !identityId;
+};
+
+$("btnQr").onclick = async () => {
+  if (fuente) fuente.close();
+  detenerCuenta();
+  $("dispositivo").style.display = "none";
+  $("btnQr").disabled = true;
+  const r = await (await fetch("/api/qr", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ identityId })
+  })).json();
+  $("btnQr").disabled = false;
+  if (!r.ok || !r.body || !r.body.data) { log(`LinkQr falló: ${mensajeError(r)}`); return; }
+  const qr = r.body.data;
+  $("qr").style.display = "block";
+  $("qrImg").src = qr.qrImage;
+  $("btnQr").textContent = "Generar nuevo QR";
+  estado("Conectando…");
+  log(`LinkQr ok · sessionId ${qr.sessionId}`);
+  cuentaRegresiva(qr.expiresAt);
+  escuchar(qr.sessionId);
+};
+
+function escuchar(sessionId) {
+  fuente = new EventSource(`/api/eventos?sessionId=${encodeURIComponent(sessionId)}&identityId=${encodeURIComponent(identityId)}`);
+  const propia = fuente;
+  fuente.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    log(JSON.stringify(msg));
+    switch (msg.status) {
+      case "LISTENING": estado("Esperando aprobación desde el celular"); if (msg.expiresAt) cuentaRegresiva(msg.expiresAt); break;
+      case "LINKED":
+        detenerCuenta(); estado("Sesión iniciada", "ok"); $("cuenta").textContent = "";
+        mostrarDispositivo(msg.device || {}); break;
+      case "EXPIRED": detenerCuenta(); estado("QR vencido", "error"); break;
+      case "CANCELED": estado("QR cancelado (hay uno más nuevo)", "error"); break;
+    }
+    if (msg.type === "closed") {
+      propia.close();
+      if (msg.code && msg.code !== 1000) estado(`Socket cerrado (${msg.code}${msg.reason ? " · " + msg.reason : ""})`, "error");
+    }
+  };
+  fuente.onerror = () => { if (propia.readyState === EventSource.CLOSED) log("Conexión con el servidor local cerrada"); };
+}
+
+function mostrarDispositivo(d) {
+  const campos = [["deviceId", d.deviceId], ["Modelo", d.modelo], ["Marca", d.marca], ["Sistema", d.os]];
+  $("dispositivo").innerHTML = "";
+  for (const [k, v] of campos) {
+    const dt = document.createElement("dt"); dt.textContent = k;
+    const dd = document.createElement("dd"); dd.textContent = v ?? "—";
+    $("dispositivo").append(dt, dd);
+  }
+  $("dispositivo").style.display = "block";
+}
+</script>
+</body>
+</html>

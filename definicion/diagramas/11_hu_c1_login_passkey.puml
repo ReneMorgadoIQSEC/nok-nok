@@ -1,0 +1,32 @@
+@startuml 11_hu_c1_login_passkey
+!include _estilo.iuml
+title HU-C1 · Inicio de sesión con passkey o llave física (web)
+autonumber
+
+actor "Usuario" as U
+participant "Backend del cliente" as BC C_TERCERO
+participant "Sitio del cliente\n+ SDK web" as WEB C_NUEVO
+participant "Navegador\n(WebAuthn)" as NAV C_TERCERO
+participant "API Nok Nok /v1" as API C_NUEVO
+database "Base Nok Nok" as DB C_NUEVO
+
+BC -> WEB : página de login con nonce\n(guardado en la sesión del navegador)
+U -> WEB : correo + "Entrar con passkey" / "con llave"
+WEB -> API : POST /v1/login/options\n{clientId, email, type, nonce}
+API -> DB : webauthn_request LOGIN (2 min)
+API --> WEB : requestId + RequestOptions\n(allowCredentials del tipo; falsos si no hay)
+WEB -> NAV : navigator.credentials.get
+NAV -> U : huella / rostro / PIN · o tocar la llave
+NAV --> WEB : aserción
+WEB -> API : POST /v1/login/verify {requestId, aserción}
+API -> API : firma, challenge, origen, rpId, UV,\nsignCount avanza, credencial del usuario y cliente
+API -> DB : signCount, lastUsedAt
+API --> WEB : resultado firmado\n{event: LOGIN, sub, method, id, nonce}
+WEB -> BC : resultado
+BC -> BC : valida firma (JWKS), aud, exp,\nnonce = el de la sesión (lo consume)
+BC --> U : crea SU sesión
+
+alt credencial quitada, de otro usuario o firma inválida
+  API --> WEB : NN-FIDO (mensaje genérico)
+end
+@enduml

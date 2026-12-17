@@ -1,0 +1,63 @@
+@startuml 02_autenticacion_qr_movil
+title Nok Nok - Autenticación QR desde el móvil (firma con passkey)
+autonumber
+
+actor "Usuario" as U
+participant "App Nok Nok\n(KMP)" as A
+participant "Credential Manager (Android)\nAuthenticationServices (iOS)" as CM
+participant "Servidor Nok Nok\n(.NET 8)" as S
+participant "Portal Web\n(Angular)" as W
+
+note over U, S
+  Precondición: sesión activa en la app y passkey registrada
+  (rpId = dominio de Nok Nok).
+  El portal web ya mostró el QR y espera por WebSocket (ver 01).
+end note
+
+U -> A : Abre "Escanear QR"
+opt Sin permiso de cámara
+  A -> U : Solicita permiso de cámara
+  U --> A : Acepta (si rechaza, no puede escanear)
+end
+A -> A : Lee y decodifica el QR\n{loginRequestId, challenge, rpId, expiresAt}
+
+alt QR inválido, de otro rpId o expirado
+  A -> U : "Código no válido o expirado"
+else QR válido
+  A -> S : GET /login/qr/{id} (token de sesión de la app)
+  S --> A : Navegador, SO, ubicación aprox., estado PENDIENTE
+  A -> U : "¿Iniciar sesión en Chrome · Windows?"\n(Cancelar / Autorizar)
+
+  alt El usuario cancela
+    U -> A : Cancelar
+    A -> S : POST /login/qr/{id}/rechazar
+    S -> W : WS: RECHAZADA
+  else El usuario autoriza
+    U -> A : Autorizar
+    A -> CM : getCredential(challenge, rpId,\nallowCredentials = passkey del usuario,\nuserVerification = required)
+    CM -> U : Biométrico / PIN del dispositivo
+    U --> CM : OK
+    CM -> CM : Firma clientDataJSON + authenticatorData\ncon la llave privada de la passkey
+    CM --> A : Assertion (credentialId, authenticatorData,\nclientDataJSON, signature, userHandle)
+    A -> S : POST /login/qr/{id}/aprobar (assertion)
+    S -> S : Valida: solicitud PENDIENTE y vigente,\nchallenge, rpId, origin de la app,\nfirma con la llave pública guardada, signCount,\nusuario de la passkey = usuario de la sesión de la app
+
+    alt Validación correcta
+      S -> S : Solicitud APROBADA (un solo uso)
+      S -> W : WS: APROBADA + codigoCanje
+      S --> A : 200 OK
+      A -> U : "Sesión iniciada en el navegador"
+    else Validación falla
+      S -> W : WS: RECHAZADA
+      S --> A : 401 / 409
+      A -> U : Mensaje de error
+    end
+  end
+end
+
+opt El usuario cancela el biométrico
+  CM --> A : GetCredentialCancellationException
+  A -> U : Regresa a la confirmación
+end
+
+@enduml

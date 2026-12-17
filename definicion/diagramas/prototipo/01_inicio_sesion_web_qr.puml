@@ -1,0 +1,53 @@
+@startuml 01_inicio_sesion_web_qr
+title Nok Nok - Inicio de sesión web con QR firmado desde el móvil
+autonumber
+
+actor "Usuario" as U
+participant "Portal Web\n(Angular)" as W
+participant "Servidor Nok Nok\n(.NET 8)" as S
+participant "App Nok Nok\n(KMP)" as A
+
+note over U, A
+  Precondición: el usuario ya creó su cuenta y su passkey en la app móvil
+  y tiene una sesión activa en la app.
+  Los endpoints son ilustrativos; ajustar a los del servidor.
+end note
+
+== Solicitud de inicio de sesión ==
+U -> W : Abre "Iniciar sesión"
+W -> S : POST /login/qr (crear solicitud)
+S -> S : Genera loginRequestId + challenge\n(estado PENDIENTE, expira en N min)
+S --> W : loginRequestId, qrPayload, expiresAt
+W -> S : Abre WebSocket /ws/login/{loginRequestId}
+S --> W : Conexión aceptada
+W -> U : Muestra QR + temporizador
+
+== Autenticación desde el móvil ==
+U -> A : Escanea el QR
+ref over A, S
+  02_autenticacion_qr_movil
+  (lee el QR, firma el challenge con la passkey,
+  el servidor valida la firma)
+end ref
+S -> S : Solicitud APROBADA (un solo uso)
+
+== Cierre ==
+S -> W : WS: {estado: APROBADA, codigoCanje}
+W -> S : POST /login/qr/{id}/canje (codigoCanje)
+S -> S : Crea sesión web
+S --> W : Tokens de sesión
+W -> S : Cierra WebSocket
+W -> U : Home
+
+== Casos alternos ==
+alt El QR expira sin escanearse
+  S -> W : WS: {estado: EXPIRADA}
+  W -> U : "El código expiró" + botón "Generar nuevo QR"
+else El usuario cancela en el móvil o la firma es inválida
+  S -> W : WS: {estado: RECHAZADA}
+  W -> U : Mensaje de error y regresa a inicio
+else Se cae el WebSocket
+  W -> S : Reconecta /ws/login/{id}\no consulta GET /login/qr/{id}/estado
+end
+
+@enduml

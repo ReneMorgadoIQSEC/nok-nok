@@ -1,0 +1,101 @@
+# Nok Nok · ambiente de QA y demo (servidor Debian de la intranet)
+# H0: túnel de Cloudflare, PostgreSQL con respaldo y un servicio "hola" por dominio.
+# Los servicios "hola" escuchan en los mismos puertos que los servicios reales
+# (noknok-api:8080, demo-*:3000), así los public hostnames de Cloudflare no cambian después.
+name: noknok
+
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:2024.12.2
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?falta CLOUDFLARE_TUNNEL_TOKEN en .env}
+    restart: unless-stopped
+    mem_limit: 128m
+    networks: [publica]
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD}
+      NOKNOK_DB_PASSWORD: ${NOKNOK_DB_PASSWORD:?falta NOKNOK_DB_PASSWORD}
+      DEMO_DB_PASSWORD: ${DEMO_DB_PASSWORD:?falta DEMO_DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/01-init.sh:/docker-entrypoint-initdb.d/01-init.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    mem_limit: 768m
+    networks: [datos]   # sin puertos publicados: solo la red interna
+
+  pg-backup:
+    image: postgres:16-alpine
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-7}
+    volumes:
+      - ./postgres/backup.sh:/backup.sh:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+    entrypoint: ["/bin/sh", "/backup.sh"]
+    restart: unless-stopped
+    mem_limit: 256m
+    networks: [datos]
+
+  # --- Servicios "hola" (se reemplazan por los reales en H1/H2) ---
+  noknok-api:
+    image: nginx:1.27-alpine
+    environment: { NGINX_PORT: "8080", SERVICIO: "API Nok Nok /v1" }
+    volumes:
+      - ./hola/templates:/etc/nginx/templates:ro
+      - ./hola/html/noknok-api:/usr/share/nginx/html:ro
+    restart: unless-stopped
+    mem_limit: 64m
+    networks: [publica, datos]
+
+  demo-a:
+    image: nginx:1.27-alpine
+    environment: { NGINX_PORT: "3000" }
+    volumes:
+      - ./hola/templates:/etc/nginx/templates:ro
+      - ./hola/html/demo-a:/usr/share/nginx/html:ro
+    restart: unless-stopped
+    mem_limit: 64m
+    networks: [publica, datos]
+
+  demo-b:
+    image: nginx:1.27-alpine
+    environment: { NGINX_PORT: "3000" }
+    volumes:
+      - ./hola/templates:/etc/nginx/templates:ro
+      - ./hola/html/demo-b:/usr/share/nginx/html:ro
+    restart: unless-stopped
+    mem_limit: 64m
+    networks: [publica, datos]
+
+  demo-c:
+    image: nginx:1.27-alpine
+    environment: { NGINX_PORT: "3000" }
+    volumes:
+      - ./hola/templates:/etc/nginx/templates:ro
+      - ./hola/html/demo-c:/usr/share/nginx/html:ro
+    restart: unless-stopped
+    mem_limit: 64m
+    networks: [publica, datos]
+
+volumes:
+  pgdata:
+
+networks:
+  publica:   # cloudflared ↔ servicios publicados
+  datos:     # servicios ↔ PostgreSQL
+    internal: true

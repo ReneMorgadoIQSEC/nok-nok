@@ -1,0 +1,33 @@
+@startuml 15_hu_c4_panel_de_control
+!include _estilo.iuml
+title HU-C4 · Panel de control (sin revisores, DEC-30)
+autonumber
+
+actor "Operador IQSEC" as OP
+participant "Fase 1: script SQL (git)\nDespués: panel web privado\n(VPN + llave FIDO2)" as PANEL C_NUEVO
+database "Base Nok Nok\nclient · client_key · client_origin\nclient_config · audit_log" as DB C_NUEVO
+participant "DNS del cliente" as DNS C_TERCERO
+participant "API Nok Nok /v1" as API C_NUEVO
+
+OP -> PANEL : alta o cambio de cliente\n(dominio, orígenes, llave pública, métodos,\natestación, límites · fase 2: apps, push, mobile_mode)
+PANEL -> DB : INSERT / UPDATE
+DB -> DB : checks: https, sin comodines, JWK EC P-256,\nSHA-256 / TeamID.bundle, rangos
+alt valor inválido
+  DB --> PANEL : rechazado
+end
+DB -> DB : audit_log (quién, qué, antes/después)
+
+group Panel web (después)
+  PANEL -> DNS : verifica registro TXT del dominio
+  DNS --> PANEL : ok → se activa el rpId / origen
+end
+
+DB -> API : pg_notify
+API -> API : refresca caché del cliente\n(< 1 min, sin redesplegar)
+
+note over OP, API
+  Sin doble aprobación ni roles: la protección está en el acceso privado,
+  las validaciones automáticas y el historial con reversa.
+  Credenciales push del cliente (fase 2): en la bóveda; la base solo guarda la referencia.
+end note
+@enduml
